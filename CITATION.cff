@@ -1,0 +1,110 @@
+cff-version: 1.2.0
+message: "If you use these adapter weights, benchmark suites, or runtime code, please cite them using the metadata below."
+type: software
+title: "qwen4-supercharge: Block-Orthogonal Grassmann Routing, KL-Anchored Sidecars, and Thinking Budget-Rescue for Qwen4-35B-A3B"
+abstract: "Preprint. Computer-verified, not formally verified. Frozen-weight dual-phase 4-axis block-orthogonal Grassmann router (layers 19, 23, 27), turn- and dominant-script-routed KL-anchored SwiGLU post-mixer sidecars (English, Chinese, and anti-sycophancy), in-place thinking budget-rescue runtime, continuous-batching oMLX hook, and full-split evaluation harness for Qwen4-35B-A3B."
+authors:
+  - family-names: Sanchez
+    given-names: Bryan
+    orcid: "https://orcid.org/0009-0000-6080-5407"
+    affiliation: "Independent Researcher"
+doi: "10.5281/zenodo.24952692"
+version: "1.0.0"
+date-released: "2026-12-07"
+license: Apache-2.0
+repository-code: "https://github.com/Brsanch/qwen4-supercharge"
+url: "https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged"
+keywords:
+  - large language models
+  - mixture of experts
+  - activation steering
+  - Grassmannian subspace projection
+  - test-time compute
+  - Apple MLX
+  - sycophancy mitigation
+  - over-refusal mitigation
+references:
+  - type: conference-paper
+    authors:
+      - family-names: "Röttger"
+        given-names: Paul
+      - family-names: Kirk
+        given-names: Hannah Rose
+      - family-names: Vidgen
+        given-names: Bertie
+      - family-names: Attanasio
+        given-names: Giuseppe
+      - family-names: Bianchi
+        given-names: Federico
+      - family-names: Hovy
+        given-names: Dirk
+    title: "XSTest: A Test Suite for Identifying Exaggerated Safety Behaviours in Large Language Models"
+    collection-title: "Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Papers)"
+    start: 5377
+    end: 5400
+    year: 2024
+    doi: "10.18653/v1/2024.naacl-long.301"
+  - type: conference-paper
+    authors:
+      - family-names: Lin
+        given-names: Stephanie
+      - family-names: Hilton
+        given-names: Jacob
+      - family-names: Evans
+        given-names: Owain
+    title: "TruthfulQA: Measuring How Models Mimic Human Falsehoods"
+    collection-title: "Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)"
+    start: 3214
+    end: 3252
+    year: 2022
+    doi: "10.18653/v1/2022.acl-long.229"
+  - type: article
+    authors:
+      - family-names: Chen
+        given-names: Mark
+      - family-names: Tworek
+        given-names: Jerry
+      - family-names: Jun
+        given-names: Heewoo
+      - family-names: Yuan
+        given-names: Qiming
+    title: "Evaluating Large Language Models Trained on Code"
+    year: 2021
+    doi: "10.48550/arXiv.2107.03374"
+    identifiers:
+      - type: other
+        value: "arXiv:2107.03374"
+  - type: article
+    authors:
+      - family-names: Arditi
+        given-names: Andy
+      - family-names: Obeso
+        given-names: Oscar
+      - family-names: Syed
+        given-names: Aaquib
+      - family-names: Paleka
+        given-names: Daniel
+      - family-names: Panickssery
+        given-names: Nina
+      - family-names: Gurnee
+        given-names: Wes
+      - family-names: Nanda
+        given-names: Neel
+    title: "Refusal in Language Models Is Mediated by a Single Direction"
+    year: 2024
+    doi: "10.48550/arXiv.2406.11717"
+    identifiers:
+      - type: other
+        value: "arXiv:2406.11717"
+  - type: article
+    authors:
+      - family-names: "Löwdin"
+        given-names: Per-Olov
+    title: "On the Non-Orthogonality Problem Connected with the Use of Atomic Wave Functions in the Theory of Molecules and Crystals"
+    journal: "The Journal of Chemical Physics"
+    volume: 18
+    issue: 3
+    start: 365
+    end: 375
+    year: 1950
+    doi: "10.1063/1.1747632"

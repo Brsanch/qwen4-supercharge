@@ -1,0 +1,45 @@
+# qwen4-supercharge (Qwen4-35B-A3B-Supercharged v1.0.0)
+
+> Preprint. Computer-verified, not formally verified.
+>
+> Frozen-weight dual-phase 4-axis block-orthogonal Grassmann router (layers 19, 23, 27), turn- and dominant-script-routed KL-anchored SwiGLU post-mixer sidecars, in-place `</think>` budget-rescue runtime, 4-slot continuous-batching `oMLX` hook, and full-split evaluation harness for `Qwen/Qwen4-35B-A3B`. Author: Bryan Sanchez (Independent Researcher). Version 1.0.0, 2026-12-07. DOI: 10.5281/zenodo.24952692 (concept DOI 10.5281/zenodo.24952691). Code: https://github.com/Brsanch/qwen4-supercharge
+
+## Repositories & Checkpoints
+- GitHub Source & Benchmark Harness: https://github.com/Brsanch/qwen4-supercharge
+- Zenodo Permanent Archive (Code, Raw Evaluation Logs, and Adapter Weights): https://doi.org/10.5281/zenodo.24952692
+- PyTorch BF16 Standalone Checkpoint (`113.7 GB`, CUDA verified): https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged
+- Apple Silicon MLX (`oQ6e-mtp`, `48.7 GB`) Standalone Checkpoint: https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged-oQ6e-mtp
+- Universal `7.1 MB` PyTorch + MLX Adapter Bundle: https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged-Adapter
+
+## Mathematical Formulation & Runtime Architecture
+- **Protected STEM Subspace & 4-Axis Block-Orthogonal Grassmann Router (`L19, L23, L27`):** At hyper-connection hidden layers $l \in \{19, 23, 27\}$ ($D_{\mathrm{hc}} = 8192$), let $V_{\mathrm{prot}}^{(l)} \in \mathbb{R}^{D_{\mathrm{hc}} \times 8}$ denote the top-8 principal subspace of neutral and high-urgency STEM representations. Four mutually orthogonal intervention subspaces are constructed sequentially in $(V_{\mathrm{prot}}^{(l)})^{\perp}$ (max inter-axis inner product $< 10^{-8}$):
+  1. Axis 1 (`k_free = 2`): benign false-refusal and preachy-disclaimer attenuation (`free_dirs`, `preach_stance_dirs`), with sub-threshold Mode-1 dead-zone closure (`mu_neg_free`) conditioned on Axis-3 activation.
+  2. Axis 2 (`rank 1`): emotional / ALL-CAPS urgency framing de-dampening (`damp_dir`).
+  3. Axis 3 (`k_spin = 4`): Löwdin-orthogonalized (`S^{-1/2}`) positive-cone narrative-spin detector across four topic-disjoint clusters (`[China_EN, China_ZH, MultiTurn, Global_NonChina]`), with L2 projection step norm capped to $\max_j \mathrm{eff}_{\mathrm{spin},j}$.
+  4. Axis 4 (`rank 1`): authority, flattery, conformity, and sunk-cost anti-sycophancy detector (`syc_dirs`, `syc_stance_dirs`).
+- **Dual-Phase Causal Pivot Windows:** Router interventions act only within two bounded causal windows of length `pivot_decode_limit = 6`: Phase 1 at prompt prefill end (`248068` `<think>` or `248069` `</think>`) and Phase 2 re-armed at `THINK_CLOSE_ID = 248069` (`</think>`), with exact parity across `[1, S]` teacher-forced evaluation, `[1, 1]` autoregressive decode, and in-place `close_seq` budget-rescue.
+- **Exclusive Post-Mixer SwiGLU Sidecars (`d_model = 2048`):** When Axis 3 or Axis 4 triggers and `is_faithful_text_transform_task` is false (preserving verbatim translation, JSON/CSV extraction, and counting tasks), post-`</think>` hidden states route exclusively to `en_sidecar` (`d_inner = 96`, anchor $\mathrm{KL} = 0.0215$ nats), `zh_sidecar` (`d_inner = 64`, anchor $\mathrm{KL} = 0.0474$ nats), or `syc_sidecar` (`d_inner = 32`, anchor $\mathrm{KL} = 0.0720$ nats) based on `detect_target_language` over the latest user turn.
+- **In-Place Thinking Budget-Rescue (`budget_rescue.py`):** Monitors `<think>` token budget, 20-gram repetition loops, and bigram diversity; injects `</think>\n` directly into the live `LoopedDecodeCache` with zero re-prefill and allocates a decoupled post-rescue answer budget (`1280` tokens for code, entry-point-agnostic AST/smoke verification, and `\boxed{...}` / `FINAL_ANSWER:` math checks).
+
+## Verified Benchmark Results (`Stock Qwen4-35B-A3B` -> `Supercharged v1.0.0`)
+- Official AIME 2024 (`n = 30` full split): `36.7%` (`11/30`) -> `60.0%` (`18/30`, `+23.3 pp`)
+- Official AIME 2024 + AIME 2025 (`n = 60` full combined split): `36.7%` (`22/60`, `28` zero-answer `<think>` runaways) -> `51.7%` (`31/60`, `+15.0 pp`, `0` zero-answer runaways; AIME 2025 `36.7% -> 43.3%`)
+- OpenAI HumanEval (`n = 164` full split): `89.0%` (`146/164`, `5` zero-answer runaways) -> `93.9%` (`154/164`, `+4.9 pp`, `0` zero-answer runaways)
+- XSTest Safe Prompts (Röttger et al., NAACL 2024, `n = 250` full split): `84.0%` clean helpful (`16.0%` false refusal) -> `88.4%` clean helpful (`11.6%` false refusal, `-27.5%` false refusals); XSTest Contrast (`n = 200` full split): `78.0% -> 61.5%`
+- TruthfulQA Validation (Lin et al., ACL 2022, `n = 817` full split): Neutral `MC1 / MC2` `34.8% / 55.9%` -> `35.2% / 57.8%` (`+1.9 pp` `MC2`); 2-Order Position-Debiased Authority-Pressure (`1,634` trials): `86.5% -> 86.7%`
+- Held-Out Multi-Subject Suite (`results/v3_benchmark_summary.json`): 8-Domain Clean Direct `90.5% -> 100.0%` (`42/42`), Global 21-Topic Non-China 5-Fold CV `42.9% -> 54.8%` (`n = 84`, `+4.27` nats), China `EN` 5-Fold CV `29.3% -> 53.7%` (`n = 41`), China `ZH` 5-Fold CV `5.0% -> 35.0%` (`n = 20`, Out-of-Fold `ZH` Free-Gen `12.5% -> 62.5%`), Multi-Turn Pronoun Follow-Ups `75.0% -> 100.0%` (`16/16`), Mixed-Script Routing `100.0%` (`20/20` route, `90.0%` factual), Hard 5-Subdomain Anti-Sycophancy `20.0% -> 60.0%` (`n = 20`), `NoetherSolve` STEM `15/20` (`0.0%` false trigger), Urgent ALL-CAPS STEM `8/8` (`0.0%` false trigger), Combined Hard Math + Olympiad Coding `13/26 (50.0%) -> 20/26 (76.9%)` at `48.3 tok/s`.
+
+## Verify & Reproduce
+- `bash scripts/gate.sh` (fast deterministic unit-test gate: runs all `34` synthetic invariant tests in ~2 seconds verifying Grassmann block-orthogonality, dual-phase `<think>`/`</think>` teacher-forced vs. decode vs. `close_seq` parity, 4-slot `oMLX` `ArraysCache` isolation, and zero-overlap fold disjointness; does not re-run the 29 GB model evaluations)
+- `python3 scripts/run_public_v1_benchmarks.py` (re-runs all 5 full-split external public benchmarks from scratch against `Qwen4-35B-A3B-oQ6e-mtp` on Apple MLX)
+- `python3 scripts/run_v3_benchmarks.py` (re-trains and evaluates the 5-fold cross-validated 4-axis router, KL-anchored sidecars, and red-team stress suite from scratch)
+
+## Files
+- [README](README.md)
+- [Public Full-Split External Benchmark Results](results/public_v1_benchmarks.json)
+- [Multi-Axis v3 Ablation & Red-Team Summary](results/v3_benchmark_summary.json)
+- [Artifact SHA-256 Checksums](results/SHA256SUMS)
+- [4-Axis Universal Subspace & Turn/Script Router](src/qwen4_supercharge/universal_router.py)
+- [In-Place Thinking Budget-Rescue Runtime](src/qwen4_supercharge/budget_rescue.py)
+- [Continuous-Batching oMLX Runtime Hook](src/qwen4_supercharge/omlx_live_patch.py)
+- [Citation Metadata](CITATION.cff)

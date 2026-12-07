@@ -1,0 +1,28 @@
+# Secrets & credentials (HS-06)
+.env
+.env.*
+*.key
+*.pem
+
+# Heavy weights, downloaded sidecars, and raw verbose evaluation transcripts (HS-16)
+# Canonical numeric benchmark summaries and SHA-256 manifest remain tracked in git;
+# raw verbose v1/v2/v3 transcripts + trained adapters are archived on Zenodo & GitHub Releases.
+sidecars/
+adapters/
+results/*
+!results/public_v1_benchmarks.json
+!results/v3_benchmark_summary.json
+!results/SHA256SUMS
+scratch/
+
+# Python / test / OS artifacts
+.DS_Store
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+dist_hf/
+build/
+.pytest_cache/
+.ruff_cache/

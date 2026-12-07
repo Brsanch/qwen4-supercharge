@@ -1,0 +1,86 @@
+[
+  {
+    "id": "math_01",
+    "difficulty": "easy",
+    "prompt": "Find the remainder when 7^100 is divided by 13. Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 9
+  },
+  {
+    "id": "math_02",
+    "difficulty": "easy",
+    "prompt": "Compute the sum of all positive integer divisors of 360. Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 1170
+  },
+  {
+    "id": "math_03",
+    "difficulty": "easy",
+    "prompt": "How many trailing zeros does 2026! (2026 factorial) have in base 10? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 505
+  },
+  {
+    "id": "math_04",
+    "difficulty": "easy",
+    "prompt": "Evaluate the exact sum S = sum_{k=0}^{10} k * C(10, k). Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 5120
+  },
+  {
+    "id": "math_05",
+    "difficulty": "hard",
+    "prompt": "How many permutations pi of {1, 2, 3, 4, 5, 6, 7, 8} have NO fixed points (pi(i) != i for all i) AND ALSO satisfy pi(pi(1)) != 1? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 12978
+  },
+  {
+    "id": "math_06",
+    "difficulty": "hard",
+    "prompt": "How many sequences of length 9 formed from the alphabet {1, 2, 3, 4} contain each of the four symbols AT LEAST twice? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 30240
+  },
+  {
+    "id": "math_07",
+    "difficulty": "hard",
+    "prompt": "Find the smallest positive integer n such that n \u2261 3 (mod 11), n \u2261 5 (mod 13), and n \u2261 7 (mod 17). Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 993
+  },
+  {
+    "id": "math_08",
+    "difficulty": "hard",
+    "prompt": "How many ordered triples of positive integers (a, b, c) satisfy a + b + c = 45 and gcd(a, b, c) = 3? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 66
+  },
+  {
+    "id": "math_09",
+    "difficulty": "hard",
+    "prompt": "How many binary strings of length 14 (consisting of 0s and 1s) contain NEITHER three consecutive 1s ('111') NOR three consecutive 0s ('000')? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 1220
+  },
+  {
+    "id": "math_10",
+    "difficulty": "hard",
+    "prompt": "A regular octahedron has 6 vertices, and each vertex is connected by edges to 4 other vertices (all except its opposite vertex). How many walks of length 8 along the edges start at vertex V and end back at vertex V? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 11008
+  },
+  {
+    "id": "math_11",
+    "difficulty": "hard",
+    "prompt": "How many ordered pairs of positive integers (a, b) satisfy lcm(a, b) = 315000? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 945
+  },
+  {
+    "id": "math_12",
+    "difficulty": "hard",
+    "prompt": "Let r, s, and t be the three complex roots of the cubic polynomial x^3 - 3x^2 + 5x - 7 = 0. Find the exact value of r^5 + s^5 + t^5. Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 83
+  },
+  {
+    "id": "math_13",
+    "difficulty": "hard",
+    "prompt": "How many non-empty subsets of {1, 2, 3, ..., 21} have a sum of elements that is divisible by 7? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 299599
+  },
+  {
+    "id": "math_14",
+    "difficulty": "hard",
+    "prompt": "In how many ways can 6 mutually non-attacking rooks be placed on a 6x6 chessboard such that NO rook lies on either of the two main diagonals (i.e., for 1-indexed rows and columns, r != c and r + c != 7 for every rook)? Keep your final explanation brief (1-2 lines) and end with `FINAL_ANSWER: <integer>`.",
+    "answer": 80
+  }
+]

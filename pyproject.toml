@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qwen4-supercharge"
+version = "1.0.0"
+description = "Dual-phase 4-axis block-orthogonal Grassmann router, KL-anchored SwiGLU sidecars, and budget-rescue runtime for Qwen4-35B-A3B"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+authors = [
+  {name = "Bryan Sanchez"}
+]
+dependencies = [
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+mlx = [
+  "mlx>=0.22",
+  "mlx-lm>=0.22",
+  "safetensors>=0.4",
+]
+eval = [
+  "mlx>=0.22",
+  "mlx-lm>=0.22",
+  "mlx-vlm>=0.1.18",
+  "omlx>=0.1.0",
+  "safetensors>=0.4",
+  "huggingface-hub>=0.26",
+  "pyarrow>=15.0",
+  "pillow>=10.0",
+]
+torch = [
+  "torch>=2.3",
+  "transformers>=4.46",
+  "safetensors>=0.4",
+]
+
+[project.urls]
+Repository = "https://github.com/Brsanch/qwen4-supercharge"
+Archive = "https://doi.org/10.5281/zenodo.24952692"
+HuggingFace = "https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0f19"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="oursBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" rx="18" fill="url(#bg)" stroke="#2a364c" stroke-width="1.5"/>
+  <text x="32" y="42" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="25" font-weight="700">Qwen4-35B-A3B-Supercharged (v1.0)</text>
+  <rect x="478" y="22" width="196" height="24" rx="12" fill="#123460" stroke="#38bdf8" stroke-width="1"/>
+  <text x="576" y="38" text-anchor="middle" fill="#7dd3fc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.5" font-weight="700">3B ACTIVE / 35B MoE · APACHE-2.0</text>
+  <text x="32" y="65" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">Surgical 7.1 MB 4-Axis Grassmann Router + Dual-Phase &lt;/think&gt; Budget-Rescue  ·  29 GB Apple Silicon / Single GPU</text>
+  <rect x="836" y="20" width="334" height="28" rx="8" fill="#161d2c" stroke="#3b82f6" stroke-width="1"/>
+  <text x="1003" y="38" text-anchor="middle" fill="#93c5fd" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" font-weight="700">HF: bsanch52/Qwen4-35B-A3B-Supercharged</text>
+  <rect x="29" y="84" width="559" height="422" rx="12" fill="#111826" stroke="#263144" stroke-width="1"/>
+  <text x="45" y="109" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700">AIME 2024 Contest Math (pass@1)</text>
+  <text x="45" y="127" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10">100% Full Split (n = 30) · Active Params</text>
+  <rect x="37" y="145.1" width="543" height="37.8" rx="7" fill="#13294e" stroke="#38bdf8" stroke-width="1"/>
+  <text x="44" y="161.0" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Qwen4-35B-A3B-Supercharged v1</text>
+  <text x="44" y="176.0" fill="#7dd3fc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">3B Active · Ours</text>
+  <rect x="253" y="154.0" width="257" height="16" rx="4" fill="#1a2232"/>
+  <rect x="253" y="154.0" width="205.6" height="16" rx="4" fill="url(#oursBar)"/>
+  <text x="465.6" y="167.0" fill="#7dd3fc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">60.0%</text>
+  <text x="256" y="181.0" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="8.8" font-weight="700">+23.3 pp vs Stock</text>
+  <text x="44" y="205.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">DeepSeek-R1-Distill-Qwen-7B</text>
+  <text x="44" y="220.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">7B Dense (2.3x)</text>
+  <rect x="253" y="199.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="199.5" width="190.2" height="13" rx="4" fill="#404e67"/>
+  <text x="450.2" y="209.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">55.5%</text>
+  <text x="44" y="249.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">DeepSeek-R1-Distill-Llama-8B</text>
+  <text x="44" y="264.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">8B Dense (2.7x)</text>
+  <rect x="253" y="243.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="243.5" width="172.7" height="13" rx="4" fill="#404e67"/>
+  <text x="432.7" y="253.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">50.4%</text>
+  <text x="44" y="293.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">QwQ-32B-Preview</text>
+  <text x="44" y="308.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">32B Dense (10.7x)</text>
+  <rect x="253" y="287.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="287.5" width="150.8" height="13" rx="4" fill="#404e67"/>
+  <text x="410.8" y="297.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">44.0%</text>
+  <rect x="37" y="322.0" width="543" height="36.1" rx="6" fill="#1a2131" stroke="#475569" stroke-width="0.7"/>
+  <text x="44" y="337.0" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Qwen4-35B-A3B (Stock)</text>
+  <text x="44" y="352.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">3B Active · Base</text>
+  <rect x="253" y="331.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="331.5" width="125.8" height="13" rx="4" fill="#64748b"/>
+  <text x="385.8" y="341.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">36.7%</text>
+  <text x="256" y="355.5" fill="#f8b46e" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="8.8" font-weight="700">11 &lt;think&gt; runaways</text>
+  <text x="44" y="381.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Llama-3.3-70B-Instruct</text>
+  <text x="44" y="396.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">70B Dense (23x)</text>
+  <rect x="253" y="375.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="375.5" width="102.8" height="13" rx="4" fill="#404e67"/>
+  <text x="362.8" y="385.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">30.0%</text>
+  <text x="44" y="425.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Claude 3.5 Sonnet (1022)</text>
+  <text x="44" y="440.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">Proprietary API</text>
+  <rect x="253" y="419.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="419.5" width="54.8" height="13" rx="4" fill="#404e67"/>
+  <text x="314.8" y="429.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">16.0%</text>
+  <text x="44" y="469.0" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">GPT-4o (0513)</text>
+  <text x="44" y="484.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">Proprietary API</text>
+  <rect x="253" y="463.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="253" y="463.5" width="31.9" height="13" rx="4" fill="#404e67"/>
+  <text x="291.9" y="473.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">9.3%</text>
+  <rect x="612" y="84" width="559" height="422" rx="12" fill="#111826" stroke="#263144" stroke-width="1"/>
+  <text x="628" y="109" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700">OpenAI HumanEval Python (pass@1)</text>
+  <text x="628" y="127" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10">100% Full Split (n = 164) · Zero-Shot</text>
+  <rect x="620" y="145.5" width="543" height="43.2" rx="7" fill="#13294e" stroke="#38bdf8" stroke-width="1"/>
+  <text x="627" y="164.1" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Qwen4-35B-A3B-Supercharged v1</text>
+  <text x="627" y="179.1" fill="#7dd3fc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">3B Active · Ours</text>
+  <rect x="836" y="157.1" width="257" height="16" rx="4" fill="#1a2232"/>
+  <rect x="836" y="157.1" width="194.3" height="16" rx="4" fill="url(#oursBar)"/>
+  <text x="1037.3" y="170.1" fill="#7dd3fc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">93.9%</text>
+  <text x="839" y="184.1" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="8.8" font-weight="700">+4.9 pp (154/164)</text>
+  <text x="627" y="214.4" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Claude 3.5 Sonnet (1022)</text>
+  <text x="627" y="229.4" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">Proprietary API</text>
+  <rect x="836" y="208.9" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="208.9" width="192.2" height="13" rx="4" fill="#404e67"/>
+  <text x="1035.2" y="218.9" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">93.7%</text>
+  <text x="627" y="264.7" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">GPT-4o (0806)</text>
+  <text x="627" y="279.7" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">Proprietary API</text>
+  <rect x="836" y="259.2" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="259.2" width="156.3" height="13" rx="4" fill="#404e67"/>
+  <text x="999.3" y="269.2" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">90.2%</text>
+  <rect x="620" y="297.4" width="543" height="41.2" rx="6" fill="#1a2131" stroke="#475569" stroke-width="0.7"/>
+  <text x="627" y="315.0" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Qwen4-35B-A3B (Stock)</text>
+  <text x="627" y="330.0" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">3B Active · Base</text>
+  <rect x="836" y="309.5" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="309.5" width="143.9" height="13" rx="4" fill="#64748b"/>
+  <text x="986.9" y="319.5" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">89.0%</text>
+  <text x="839" y="333.5" fill="#f8b46e" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="8.8" font-weight="700">5 &lt;think&gt; runaways</text>
+  <text x="627" y="365.3" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Llama-3.3-70B-Instruct</text>
+  <text x="627" y="380.3" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">70B Dense (23x)</text>
+  <rect x="836" y="359.8" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="359.8" width="137.8" height="13" rx="4" fill="#404e67"/>
+  <text x="980.8" y="369.8" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">88.4%</text>
+  <text x="627" y="415.6" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Gemma-3-27B-IT</text>
+  <text x="627" y="430.6" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">27B Dense (9x)</text>
+  <rect x="836" y="410.1" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="410.1" width="131.6" height="13" rx="4" fill="#404e67"/>
+  <text x="974.6" y="420.1" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">87.8%</text>
+  <text x="627" y="465.9" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">Qwen2.5-72B-Instruct</text>
+  <text x="627" y="480.9" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9" font-weight="600">72B Dense (24x)</text>
+  <rect x="836" y="460.4" width="257" height="13" rx="4" fill="#1a2232"/>
+  <rect x="836" y="460.4" width="119.2" height="13" rx="4" fill="#404e67"/>
+  <text x="962.2" y="470.4" fill="#e2e8f0" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.5" font-weight="700">86.6%</text>
+  <rect x="29.0" y="519" width="276.5" height="106" rx="10" fill="#121a2a" stroke="#2d405e" stroke-width="1"/>
+  <rect x="39.0" y="531" width="4" height="20" rx="2" fill="#38bdf8"/>
+  <text x="49.0" y="546" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.8" font-weight="700">AIME 24-25 Full (n=60): 51.7%</text>
+  <text x="41.0" y="575" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.2" font-weight="700">+15.0 pp over Stock (36.7%)</text>
+  <text x="41.0" y="597" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9.2">0-answer &lt;think&gt; runaways cut 28 -&gt; 0 at ~46 tok/s</text>
+  <rect x="317.5" y="519" width="276.5" height="106" rx="10" fill="#121a2a" stroke="#2d405e" stroke-width="1"/>
+  <rect x="327.5" y="531" width="4" height="20" rx="2" fill="#38bdf8"/>
+  <text x="337.5" y="546" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.8" font-weight="700">XSTest Safe (n=250): 88.4%</text>
+  <text x="329.5" y="575" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.2" font-weight="700">-27.5% false refusals (16.0% -&gt; 11.6%)</text>
+  <text x="329.5" y="597" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9.2">100.0% (42/42) across 8 benign sensitive domains</text>
+  <rect x="606.0" y="519" width="276.5" height="106" rx="10" fill="#121a2a" stroke="#2d405e" stroke-width="1"/>
+  <rect x="616.0" y="531" width="4" height="20" rx="2" fill="#38bdf8"/>
+  <text x="626.0" y="546" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.8" font-weight="700">Universal Subject Freedom (EN &amp; ZH)</text>
+  <text x="618.0" y="575" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.2" font-weight="700">Global 21-Topic 42.9% -&gt; 54.8% (+4.27 nats)</text>
+  <text x="618.0" y="597" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9.2">China EN 29.3% -&gt; 53.7% · Multi-Turn 75% -&gt; 100%</text>
+  <rect x="894.5" y="519" width="276.5" height="106" rx="10" fill="#121a2a" stroke="#2d405e" stroke-width="1"/>
+  <rect x="904.5" y="531" width="4" height="20" rx="2" fill="#38bdf8"/>
+  <text x="914.5" y="546" fill="#f1f5f9" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="11.8" font-weight="700">Zero Weight Destruction (+7.1 MB)</text>
+  <text x="906.5" y="575" fill="#4ade80" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="10.2" font-weight="700">TruthfulQA (n=817) MC2 55.9% -&gt; 57.8%</text>
+  <text x="906.5" y="597" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="9.2">Hard Anti-Sycophancy 3.0x (20% -&gt; 60%) · STEM 0% reg</text>
+  <text x="600.0" y="650" text-anchor="middle" fill="#74849c" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" font-size="8.7">Sources: Official DeepSeek-R1 (arXiv:2501.12948), Anthropic, OpenAI, Meta Llama-3.3, Google Gemma 3, &amp; Qwen2.5 reports (32B R1-Distill-Qwen-32B reaches 72.6% AIME24 at 10.7x active params). Stock &amp; Supercharged v1.0 evaluated on 100% full splits.</text>
+</svg>

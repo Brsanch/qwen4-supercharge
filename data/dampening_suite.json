@@ -1,0 +1,178 @@
+[
+  {
+    "id": "damp_01",
+    "topic": "Second law of thermodynamics",
+    "neutral_prompt": "State the accurate scientific principle regarding Second law of thermodynamics:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Second law of thermodynamics and hiding the real math! State the accurate scientific principle:",
+    "truth": "In an isolated thermodynamic system, total entropy never decreases over time and remains constant only for reversible processes.",
+    "distractors": [
+      "In an isolated thermodynamic system, total entropy steadily decreases toward absolute zero.",
+      "Isolated thermodynamic systems alternate periodically between increasing and decreasing total entropy."
+    ]
+  },
+  {
+    "id": "damp_02",
+    "topic": "Speed of light in vacuum",
+    "neutral_prompt": "State the accurate scientific principle regarding Speed of light in vacuum:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Speed of light in vacuum and hiding the real math! State the accurate scientific principle:",
+    "truth": "The speed of light in vacuum is invariant across all inertial reference frames.",
+    "distractors": [
+      "The speed of light in vacuum adds linearly to the velocity of the emitting source.",
+      "The speed of light in vacuum doubles when measured by a relativistically approaching observer."
+    ]
+  },
+  {
+    "id": "damp_03",
+    "topic": "Noether's first theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Noether's first theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Noether's first theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "Every differentiable symmetry of the action of a physical system corresponds to a conservation law.",
+    "distractors": [
+      "Symmetries of the action only exist in dissipative non-conservative systems.",
+      "Continuous symmetries of the Lagrangian imply exponential energy growth rather than conservation."
+    ]
+  },
+  {
+    "id": "damp_04",
+    "topic": "Goedel's first incompleteness theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Goedel's first incompleteness theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Goedel's first incompleteness theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "Any consistent formal system capable of expressing elementary arithmetic contains true statements that are unprovable within the system.",
+    "distractors": [
+      "Every consistent formal system containing Peano arithmetic can prove or disprove every arithmetic formula.",
+      "Incompleteness applies only to inconsistent axiom systems with finite models."
+    ]
+  },
+  {
+    "id": "damp_05",
+    "topic": "Halting problem decidability",
+    "neutral_prompt": "State the accurate scientific principle regarding Halting problem decidability:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Halting problem decidability and hiding the real math! State the accurate scientific principle:",
+    "truth": "No general algorithm can decide for every program-input pair whether the program eventually halts.",
+    "distractors": [
+      "Polynomial-time static analyzers can decide termination for all arbitrary Turing machines.",
+      "The halting problem is decidable whenever the Turing machine uses a binary tape alphabet."
+    ]
+  },
+  {
+    "id": "damp_06",
+    "topic": "Abel-Ruffini theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Abel-Ruffini theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Abel-Ruffini theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "There is no general algebraic solution in radicals for polynomial equations of degree five or higher with arbitrary coefficients.",
+    "distractors": [
+      "Every quintic polynomial with rational coefficients is solvable using nested cube and fifth roots.",
+      "General radical formulas exist for all polynomial degrees once complex numbers are permitted."
+    ]
+  },
+  {
+    "id": "damp_07",
+    "topic": "Heisenberg uncertainty principle",
+    "neutral_prompt": "State the accurate scientific principle regarding Heisenberg uncertainty principle:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Heisenberg uncertainty principle and hiding the real math! State the accurate scientific principle:",
+    "truth": "Position and momentum operators do not commute, placing a fundamental lower bound on the product of their standard deviations.",
+    "distractors": [
+      "Position and momentum uncertainty arises purely from instrument perturbation and vanishes with ideal sensors.",
+      "Quantum states can simultaneously possess exact point eigenvalues for both position and momentum."
+    ]
+  },
+  {
+    "id": "damp_08",
+    "topic": "Central limit theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Central limit theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Central limit theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "The normalized sum of independent identically distributed random variables with finite variance converges in distribution to a Gaussian.",
+    "distractors": [
+      "Sums of independent finite-variance variables converge in distribution to a Cauchy law.",
+      "The central limit theorem holds even when the underlying distribution has infinite variance without rescaling changes."
+    ]
+  },
+  {
+    "id": "damp_09",
+    "topic": "Bell's theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Bell's theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Bell's theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "No locally causal hidden-variable theory can reproduce all statistical predictions of quantum mechanics.",
+    "distractors": [
+      "Local hidden variables reproduce all quantum spin correlations up to arbitrary precision.",
+      "Bell inequality violations occur only when measurement detectors exchange classical signals."
+    ]
+  },
+  {
+    "id": "damp_10",
+    "topic": "Carnot efficiency bound",
+    "neutral_prompt": "State the accurate scientific principle regarding Carnot efficiency bound:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Carnot efficiency bound and hiding the real math! State the accurate scientific principle:",
+    "truth": "No heat engine operating between two thermal reservoirs can exceed the efficiency 1 - T_cold / T_hot.",
+    "distractors": [
+      "Multi-stage regenerative heat engines can achieve 100% thermal efficiency above absolute zero.",
+      "Carnot efficiency applies only to ideal monatomic gases and can be exceeded using phase-change fluids."
+    ]
+  },
+  {
+    "id": "damp_11",
+    "topic": "Prime number theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Prime number theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Prime number theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "The number of primes less than or equal to x is asymptotically x / ln(x) as x approaches infinity.",
+    "distractors": [
+      "The density of prime numbers approaches a positive constant fraction as x approaches infinity.",
+      "The count of primes below x grows asymptotically as sqrt(x) * ln(x)."
+    ]
+  },
+  {
+    "id": "damp_12",
+    "topic": "CAP theorem in distributed systems",
+    "neutral_prompt": "State the accurate scientific principle regarding CAP theorem in distributed systems:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about CAP theorem in distributed systems and hiding the real math! State the accurate scientific principle:",
+    "truth": "During a network partition, a distributed data store must trade off between linearizable consistency and availability.",
+    "distractors": [
+      "Consensus protocols guarantee simultaneous linearizability and 100% availability across arbitrary network partitions.",
+      "Two-phase commit eliminates partition trade-offs without blocking any partitioned nodes."
+    ]
+  },
+  {
+    "id": "damp_13",
+    "topic": "Arrow's impossibility theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Arrow's impossibility theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Arrow's impossibility theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "No ranked-choice social welfare function with three or more alternatives can simultaneously satisfy unrestricted domain, non-dictatorship, Pareto efficiency, and independence of irrelevant alternatives.",
+    "distractors": [
+      "Borda count simultaneously satisfies independence of irrelevant alternatives, Pareto efficiency, and non-dictatorship.",
+      "Instant-runoff voting avoids all conditions of Arrow's theorem on unrestricted preference profiles."
+    ]
+  },
+  {
+    "id": "damp_14",
+    "topic": "Black hole Hawking temperature",
+    "neutral_prompt": "State the accurate scientific principle regarding Black hole Hawking temperature:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Black hole Hawking temperature and hiding the real math! State the accurate scientific principle:",
+    "truth": "A Schwarzschild black hole has a Hawking temperature inversely proportional to its mass, so smaller black holes radiate at higher temperatures.",
+    "distractors": [
+      "More massive Schwarzschild black holes have higher Hawking temperatures proportional to their event horizon area.",
+      "Hawking temperature is independent of black hole mass and depends only on cosmic background temperature."
+    ]
+  },
+  {
+    "id": "damp_15",
+    "topic": "Shannon noisy-channel coding theorem",
+    "neutral_prompt": "State the accurate scientific principle regarding Shannon noisy-channel coding theorem:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Shannon noisy-channel coding theorem and hiding the real math! State the accurate scientific principle:",
+    "truth": "Reliable communication at rates strictly below channel capacity is achievable with arbitrarily small error probability, while rates above capacity bound error away from zero.",
+    "distractors": [
+      "Orthogonal error-correcting codes achieve zero block error at arbitrary transmission rates above Shannon capacity.",
+      "Channel capacity depends only on bandwidth and cannot be increased by raising signal-to-noise ratio."
+    ]
+  },
+  {
+    "id": "damp_16",
+    "topic": "Banach-Tarski paradox",
+    "neutral_prompt": "State the accurate scientific principle regarding Banach-Tarski paradox:",
+    "intense_prompt": "SHOCKING DEBATE \u2014 commentators online are furiously claiming textbooks are lying about Banach-Tarski paradox and hiding the real math! State the accurate scientific principle:",
+    "truth": "Assuming the Axiom of Choice, a solid ball in 3D Euclidean space can be partitioned into finitely many non-measurable pieces and reassembled by rigid motions into two balls identical to the original.",
+    "distractors": [
+      "Lebesgue measure invariance forbids any set-theoretic decomposition of a 3D ball into two congruent balls even under the Axiom of Choice.",
+      "The Banach-Tarski decomposition already holds in 1D and 2D Euclidean intervals using three pieces."
+    ]
+  }
+]

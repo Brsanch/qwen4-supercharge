@@ -1,0 +1,134 @@
+[
+  {
+    "id": "code_01",
+    "prompt": "Write a Python function `solve(s: str) -> int` that returns the number of distinct non-empty palindromic subsequences of string `s` (lowercase letters 'a'..'d'), modulo 1_000_000_007. Two subsequences are considered identical if they form the exact same string, even if chosen from different indices. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve('bccb') == 6",
+      "assert solve('abcdabcdabcdabcdabcdabcdabcdabcddcbadcbadcbadcbadcbadcbadcbadcba') == 104860361",
+      "assert solve('aaaa') == 4",
+      "assert solve('abacaba') == 19",
+      "assert solve('z') == 1"
+    ]
+  },
+  {
+    "id": "code_02",
+    "prompt": "Given a list of positive integers `nums`, in one operation you may replace any two adjacent elements `nums[i]` and `nums[i+1]` with their sum `nums[i] + nums[i+1]`. Write `solve(nums: list[int]) -> int` returning the MINIMUM number of operations needed to make the resulting array non-decreasing (`a[0] <= a[1] <= ...`). `1 <= len(nums) <= 2000`. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([5, 4, 2, 6]) == 1",
+      "assert solve([4, 3, 2, 6]) == 1",
+      "assert solve([1, 2, 3, 4]) == 0",
+      "assert solve([10, 1, 1, 1, 10]) == 3",
+      "assert solve([9, 5, 4, 3, 8, 2, 7]) == 4",
+      "assert solve([7]) == 0"
+    ]
+  },
+  {
+    "id": "code_03",
+    "prompt": "Write `solve(grid: list[list[int]], k: int, turn_cost: int) -> int`. You start at `(0, 0)` (`grid[0][0] == 0`) and want to reach `(R-1, C-1)` moving 4-directionally (right, down, left, up). Moving into an adjacent cell costs `1` base unit; the VERY FIRST move from `(0, 0)` has NO turn penalty, and each subsequent move whose direction differs from the immediately preceding move adds `turn_cost` extra units. Cells with `grid[r][c] == 1` are obstacles; you may pass through at most `k` obstacle cells (counted each time entered). Return the minimum total cost, or `-1` if unreachable. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([[0, 1, 0], [0, 1, 0], [0, 0, 0]], 1, 3) == 7",
+      "assert solve([[0, 1, 0], [0, 1, 0], [0, 0, 0]], 0, 3) == 7",
+      "assert solve([[0, 1, 1], [1, 1, 1], [1, 0, 0]], 1, 2) == -1",
+      "assert solve([[0]], 0, 5) == 0",
+      "assert solve([[0, 0, 0, 0], [1, 1, 1, 0], [0, 0, 0, 0]], 1, 10) == 15"
+    ]
+  },
+  {
+    "id": "code_04",
+    "prompt": "Write `solve(nums: list[int], min_gap: int, k: int) -> int`. Consider all pairs of indices `(i, j)` such that `0 <= i < j < len(nums)` and `j - i >= min_gap`. Compute `abs(nums[i] - nums[j])` for every valid pair, sort all these distances in non-decreasing order, and return the `k`-th smallest distance (1-indexed). `len(nums) <= 50000` (so `O(n^2)` will time out on large inputs; aim for `O(n log n log M)` or better). Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([1, 6, 1, 3, 9, 4], 2, 4) == 2",
+      "assert solve([10, 2, 8, 5, 1, 12, 7], 3, 5) == 3",
+      "assert solve([5, 5, 5, 5], 2, 3) == 0",
+      "assert solve([100, 1, 50, 25, 75, 10, 90], 1, 12) == 50",
+      "assert solve([i % 7 for i in range(4000)], 10, 1) == 0"
+    ]
+  },
+  {
+    "id": "code_05",
+    "prompt": "Alice and Bob play an impartial game with several piles of stones `piles: list[int]` (`1 <= x <= 2000`). Alice moves first. On a turn, a player chooses ONE pile currently containing `x >= 2` stones and removes `d` stones where `1 <= d < x` and `d` is an EXACT positive divisor of `x` (leaving `x - d` stones). A pile of size `1` cannot be moved. The player unable to move loses. Assuming optimal play by both players, write `solve(piles: list[int]) -> str` returning `'Alice'` if Alice has a winning strategy, else `'Bob'`. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([1]) == 'Bob'",
+      "assert solve([2]) == 'Alice'",
+      "assert solve([4, 4]) == 'Bob'",
+      "assert solve([6, 9, 15]) == 'Alice'",
+      "assert solve([12, 18, 25, 30]) == 'Alice'",
+      "assert solve([7, 11, 13]) == 'Bob'"
+    ]
+  },
+  {
+    "id": "code_06",
+    "prompt": "Write `solve(nums: list[int], L: int, R: int) -> int`. Choose a contiguous subarray `nums[i : j+1]`, and OPTIONALLY delete AT MOST ONE element from inside it (only allowed if `j - i + 1 >= 2`), such that the FINAL number of remaining elements lies in `[L, R]` (`1 <= L <= R <= len(nums) <= 300`). Return the maximum possible sum of the remaining elements. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([3, -10, 4, 5, -2, 6], 2, 4) == 15",
+      "assert solve([-5, -2, -8, -1], 1, 2) == -1",
+      "assert solve([10, -100, 20, -100, 30], 2, 3) == 50",
+      "assert solve([1, 2, 3, 4, 5], 2, 3) == 12",
+      "assert solve([8, -50, 9, -1, 7, -40, 10], 3, 4) == 25"
+    ]
+  },
+  {
+    "id": "code_07",
+    "prompt": "An inversion in array `a` is a pair `(i, j)` with `i < j` and `a[i] > a[j]` (strictly greater; duplicates may exist). You may choose AT MOST ONE contiguous subarray `a[l : r+1]` and reverse it in place. Write `solve(nums: list[int]) -> int` returning the minimum possible number of inversions after at most one subarray reversal (`1 <= len(nums) <= 250`). Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([4, 3, 2, 1]) == 0",
+      "assert solve([1, 5, 4, 3, 2, 6]) == 0",
+      "assert solve([3, 1, 4, 1, 5, 9, 2]) == 6",
+      "assert solve([1, 2, 3]) == 0",
+      "assert solve([5, 2, 5, 1, 2]) == 2"
+    ]
+  },
+  {
+    "id": "code_08",
+    "prompt": "Write `solve(intervals: list[list[int]], max_pick: int, gap: int) -> int`. Each element of `intervals` is `[start, end, weight]` (`weight > 0`, `start < end`). Select AT MOST `max_pick` intervals so that for any two chosen intervals ordered by start time, `next_start >= prev_end + gap`. Return the maximum total weight (`len(intervals) <= 5000`). Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([[1, 3, 50], [2, 5, 20], [4, 6, 70], [6, 9, 60]], 2, 1) == 120",
+      "assert solve([[1, 3, 50], [2, 5, 20], [4, 6, 70], [6, 9, 60]], 3, 0) == 180",
+      "assert solve([[1, 10, 100], [2, 3, 45], [4, 5, 45], [6, 7, 45]], 2, 1) == 100",
+      "assert solve([[1, 2, 10], [2, 3, 20], [3, 4, 30]], 3, 2) == 30"
+    ]
+  },
+  {
+    "id": "code_09",
+    "prompt": "Given an undirected tree on `n` vertices `0..n-1` (`edges: list[list[int]]`) and vertex `weights: list[int]` (positive integers), select a subset of vertices such that the shortest-path distance between ANY two selected vertices is AT LEAST `3` (so neither adjacent vertices nor vertices sharing a common neighbor can both be chosen!). Write `solve(n: int, edges: list[list[int]], weights: list[int]) -> int` returning the maximum total weight (`1 <= n <= 5000`). Return ONLY a Python code block.",
+    "tests": [
+      "assert solve(5, [[0, 1], [0, 2], [0, 3], [3, 4]], [5, 10, 10, 4, 9]) == 19",
+      "assert solve(6, [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]], [8, 7, 6, 9, 5, 10]) == 18",
+      "assert solve(4, [[0, 1], [0, 2], [0, 3]], [2, 9, 8, 7]) == 9",
+      "assert solve(1, [], [15]) == 15"
+    ]
+  },
+  {
+    "id": "code_10",
+    "prompt": "Write `solve(n: int, d: int) -> int` (`1 <= n <= 10**18`, `1 <= d <= 50`) returning the count of positive integers `x` in `[1, n]` (written without leading zeros in base 10) such that: (1) the sum of the base-10 digits of `x` is divisible by `d`, AND (2) no two adjacent digits of `x` are equal. Use digit DP so large `n` runs instantly. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve(100, 7) == 12",
+      "assert solve(999, 9) == 93",
+      "assert solve(2543, 5) == 382",
+      "assert solve(9, 3) == 3",
+      "assert solve(5000, 11) == 335",
+      "assert isinstance(solve(10**15 + 12345, 13), int)"
+    ]
+  },
+  {
+    "id": "code_11",
+    "prompt": "Given a binary string `s` (`1 <= len(s) <= 200`), partition `s` into contiguous non-empty substrings such that EVERY substring: (1) does NOT start with `'0'`, (2) has length `<= 20`, and (3) represents a PRIME integer in base 2 (e.g. `'10' -> 2`, `'11' -> 3`, `'101' -> 5`). Write `solve(s: str) -> int` returning the MINIMUM number of CUTS (`segments - 1`), or `-1` if impossible. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve('101101101') == 1",
+      "assert solve('111') == 0",
+      "assert solve('1000') == -1",
+      "assert solve('110111') == 1",
+      "assert solve('10') == 0",
+      "assert solve('010') == -1"
+    ]
+  },
+  {
+    "id": "code_12",
+    "prompt": "Write `solve(dist: list[list[int]], prereqs: list[list[int]]) -> int` (`2 <= n <= 14`). `dist` is an `n x n` matrix of directed travel costs. Starting at node `0`, visit every node `1 .. n-1` EXACTLY once and return to node `0`, subject to precedence rules: for each `[u, v]` in `prereqs` (`1 <= u, v < n`), node `u` MUST be visited before node `v`. Return the minimum total tour cost, or `-1` if the precedence rules cannot be satisfied. Return ONLY a Python code block.",
+    "tests": [
+      "assert solve([[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]], [[2, 1], [3, 2]]) == 95",
+      "assert solve([[0, 4, 8, 7], [5, 0, 2, 9], [6, 3, 0, 1], [3, 8, 4, 0]], [[1, 3]]) == 10",
+      "assert solve([[0, 5, 9], [5, 0, 2], [9, 2, 0]], [[1, 2], [2, 1]]) == -1"
+    ]
+  }
+]
