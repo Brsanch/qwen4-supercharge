@@ -118,6 +118,92 @@ def infer_initial_thinking_state(token_ids: Sequence[int]) -> bool:
     return last_open > last_close
 
 
+_EFFORT_BUDGET_TOKENS: Dict[str, int] = {
+    "minimal": 384,
+    "low": 768,
+    "medium": 1536,
+    "high": 3072,
+    "xhigh": 4096,
+}
+_DISABLED_EFFORTS = frozenset({"off", "none", "disabled", "0", "false", "no"})
+
+
+def resolve_supercharged_thinking_budget(
+    request: Any,
+    fallback_budget: Optional[int],
+) -> Optional[int]:
+    """Compute a safe per-request `<think>` token budget for live `oMLX` serving.
+
+    - Returns `None` when thinking is explicitly disabled (`enable_thinking=False`,
+      `reasoning_effort="off"`, or Anthropic `thinking.type == "disabled"`).
+    - Maps `reasoning_effort` (`minimal`/`low`/`medium`/`high`/`xhigh`) to bounded `<think>` budgets
+      when no explicit per-request `thinking_budget` is supplied.
+    - Clamps positive `<think>` budgets below `request.max_tokens` so `</think>` always closes
+      with answer-token headroom remaining (`0` zero-answer `<think>` runaways).
+    """
+    if getattr(request, "enable_thinking", None) is False:
+        return None
+    ct_kw = getattr(request, "chat_template_kwargs", None)
+    if isinstance(ct_kw, dict) and ct_kw.get("enable_thinking") is False:
+        return None
+
+    think_obj = getattr(request, "thinking", None)
+    if think_obj is not None and getattr(think_obj, "type", None) == "disabled":
+        return None
+
+    raw_effort = getattr(request, "reasoning_effort", None)
+    if raw_effort is None:
+        r_dict = getattr(request, "reasoning", None)
+        if isinstance(r_dict, dict):
+            raw_effort = r_dict.get("effort")
+    if raw_effort is None:
+        out_cfg = getattr(request, "output_config", None)
+        if out_cfg is not None:
+            raw_effort = getattr(out_cfg, "effort", None)
+    if raw_effort is None and isinstance(ct_kw, dict):
+        raw_effort = ct_kw.get("reasoning_effort")
+
+    if isinstance(raw_effort, (int, float)) and not isinstance(raw_effort, bool) and raw_effort <= 0:
+        return None
+    effort_key = str(raw_effort).strip().lower() if isinstance(raw_effort, str) else ""
+    if effort_key in _DISABLED_EFFORTS:
+        return None
+
+    req_budget = getattr(request, "thinking_budget", None)
+    if req_budget is None and think_obj is not None:
+        req_budget = getattr(think_obj, "budget_tokens", None)
+
+    if isinstance(req_budget, int) and not isinstance(req_budget, bool):
+        budget: Optional[int] = req_budget
+    elif effort_key in _EFFORT_BUDGET_TOKENS:
+        budget = _EFFORT_BUDGET_TOKENS[effort_key]
+    else:
+        budget = fallback_budget
+
+    if budget is None or budget <= 0:
+        return budget
+
+    req_max = None
+    for attr in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
+        val = getattr(request, attr, None)
+        if isinstance(val, int) and not isinstance(val, bool) and val > 0:
+            req_max = val
+            break
+
+    if req_max is not None:
+        if req_max < 8:
+            max_allowed = 0
+        elif req_max <= 96:
+            max_allowed = max(1, (req_max - 4) // 2)
+        else:
+            reserve = max(64, min(512, req_max // 3))
+            max_allowed = max(32, req_max - reserve)
+        if budget > max_allowed:
+            budget = max_allowed
+
+    return budget
+
+
 @dataclass
 class SlotSuperchargeState:
     """Isolated per-batch-row supercharge state attached to `cache[0]`."""
@@ -756,6 +842,26 @@ def _install_omlx_class_hooks() -> None:
 
             _supercharged_plan_prefill_chunk._qwen4_supercharge_wrapped = True  # type: ignore[attr-defined]
             Scheduler._plan_prefill_chunk = _supercharged_plan_prefill_chunk  # type: ignore[method-assign]
+    except ImportError:
+        pass
+
+    try:
+        import omlx.server as omlx_srv
+
+        if hasattr(omlx_srv, "_resolve_thinking_budget") and not getattr(
+            omlx_srv._resolve_thinking_budget, "_qwen4_supercharge_wrapped", False
+        ):
+            orig_resolve_tb = omlx_srv._resolve_thinking_budget
+
+            def _supercharged_resolve_thinking_budget(request: Any, model_id: Optional[str]) -> Optional[int]:
+                base_budget = orig_resolve_tb(request, model_id)
+                rt = _ACTIVE_RUNTIME
+                if rt is None or not rt.is_active():
+                    return base_budget
+                return resolve_supercharged_thinking_budget(request, base_budget)
+
+            _supercharged_resolve_thinking_budget._qwen4_supercharge_wrapped = True  # type: ignore[attr-defined]
+            omlx_srv._resolve_thinking_budget = _supercharged_resolve_thinking_budget  # type: ignore[attr-defined]
     except ImportError:
         pass
 

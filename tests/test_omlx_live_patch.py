@@ -22,6 +22,7 @@ from qwen4_supercharge.omlx_live_patch import (
     extract_latest_user_text_from_tokens,
     infer_initial_thinking_state,
     patch_arrays_cache_supercharge_lifecycle,
+    resolve_supercharged_thinking_budget,
 )
 from qwen4_supercharge.universal_router import ScriptRoutedSidecar, UniversalSubspaceIntervention
 
@@ -448,10 +449,41 @@ def test_live_mlx_batch_generator_deque_insert_and_step() -> None:
         olp._ACTIVE_RUNTIME = prev_rt
 
 
+def test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp() -> None:
+    from types import SimpleNamespace
+
+    # 1. Explicitly disabled thinking (`off`, `enable_thinking=False`, Anthropic `disabled`) -> None
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort="off", max_tokens=4000), 2048) is None
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(enable_thinking=False, max_tokens=4000), 2048) is None
+    assert resolve_supercharged_thinking_budget(
+        SimpleNamespace(chat_template_kwargs={"enable_thinking": False}, max_tokens=4000), 2048
+    ) is None
+    assert resolve_supercharged_thinking_budget(
+        SimpleNamespace(thinking=SimpleNamespace(type="disabled", budget_tokens=None), max_tokens=4000), 2048
+    ) is None
+
+    # 2. `reasoning_effort="low"` maps to 768 when max_tokens=4000 (leaving 3,232 answer tokens)
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort="low", max_tokens=4000), 2048) == 768
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning={"effort": "high"}, max_tokens=8192), 2048) == 3072
+
+    # 3. Default model fallback (`2048`) clamps cleanly below small `max_tokens` (including tiny `max_tokens <= 16`)
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(max_tokens=450), 2048) == 300
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(max_tokens=16), 2048) == 6
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(max_tokens=6), 2048) == 0
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort=0, max_tokens=4000), 2048) is None
+    assert resolve_supercharged_thinking_budget(
+        SimpleNamespace(output_config=SimpleNamespace(effort="low"), max_tokens=4000), 2048
+    ) == 768
+    # Explicit per-request `thinking_budget` is respected and still clamped if `max_tokens` is smaller
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(thinking_budget=1024, max_tokens=4000), 2048) == 1024
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(thinking_budget=1024, max_tokens=600), 2048) == 400
+
+
 if __name__ == "__main__":
     test_token_turn_extraction_and_thinking_inference()
     test_arrays_cache_lifecycle_preserves_slot_isolation()
     test_four_slot_batched_parity_with_single_stream_and_defer_write()
     test_held_back_last_token_and_external_prefill_parity()
     test_live_mlx_batch_generator_deque_insert_and_step()
+    test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp()
     print("ALL OMLX LIVE PATCH TESTS PASSED")
