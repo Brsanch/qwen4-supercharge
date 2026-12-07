@@ -757,19 +757,28 @@ def _populate_common_bundle(bundle_dir: Path, hf_user: str, variant: str, pub_da
     )
 
     (bundle_dir / "README.md").write_text(build_model_card(hf_user, variant, pub_data, v3_data), encoding="utf-8")
-    (bundle_dir / "llms.txt").write_text(build_llms_txt(hf_user, pub_data), encoding="utf-8")
-    (bundle_dir / "LICENSE").write_text(APACHE_LICENSE_SHORT, encoding="utf-8")
-    (bundle_dir / "CITATION.cff").write_text(
-        f"cff-version: 1.2.0\n"
-        f"title: \"Qwen4-35B-A3B-Supercharged (v1.0)\"\n"
-        f"version: 1.0.0\n"
-        f"date-released: 2026-12-07\n"
-        f"license: Apache-2.0\n"
-        f"url: \"https://huggingface.co/{hf_user}/Qwen4-35B-A3B-Supercharged\"\n"
-        f"authors:\n"
-        f"  - alias: \"{hf_user}\"\n",
-        encoding="utf-8",
-    )
+    for root_meta, fallback in (
+        ("llms.txt", build_llms_txt(hf_user, pub_data)),
+        ("LICENSE", APACHE_LICENSE_SHORT),
+        (
+            "CITATION.cff",
+            (
+                "cff-version: 1.2.0\n"
+                "title: \"Qwen4-35B-A3B-Supercharged (v1.0.0)\"\n"
+                "version: \"1.0.0\"\n"
+                "date-released: \"2026-12-07\"\n"
+                "license: Apache-2.0\n"
+                "doi: \"10.5281/zenodo.24952692\"\n"
+                "repository-code: \"https://github.com/Brsanch/qwen4-supercharge\"\n"
+                f"url: \"https://huggingface.co/{hf_user}/Qwen4-35B-A3B-Supercharged\"\n"
+            ),
+        ),
+    ):
+        src_meta = REPO_ROOT / root_meta
+        if src_meta.is_file():
+            shutil.copy2(src_meta, bundle_dir / root_meta)
+        else:
+            (bundle_dir / root_meta).write_text(fallback, encoding="utf-8")
 
 
 def build_standalone_omlx_script() -> str:
@@ -813,7 +822,12 @@ def main() -> None:
     from huggingface_hub import hf_hub_download
 
     pub_data = json.loads(Path(args.public_bench).read_text(encoding="utf-8"))
-    v3_data = json.loads((RESULTS_DIR / "v3_benchmark_results.json").read_text(encoding="utf-8"))
+    raw_v3_p = RESULTS_DIR / "v3_benchmark_results.json"
+    if raw_v3_p.is_file():
+        v3_data = json.loads(raw_v3_p.read_text(encoding="utf-8"))
+    else:
+        v3_doc = json.loads((RESULTS_DIR / "v3_benchmark_summary.json").read_text(encoding="utf-8"))
+        v3_data = v3_doc.get("metrics", v3_doc)
     omlx_standalone = build_standalone_omlx_script()
 
     # 1. Universal Adapter Bundle
@@ -848,11 +862,6 @@ def main() -> None:
             for b_tok in bad_pat:
                 if b_tok in txt:
                     raise RuntimeError(f"Blocked local path literal {b_tok!r} in {p}")
-
-    # Also keep root repository metadata (`llms.txt`, `LICENSE`, `CITATION.cff`) synchronized
-    (REPO_ROOT / "llms.txt").write_text(build_llms_txt(args.hf_user, pub_data), encoding="utf-8")
-    (REPO_ROOT / "LICENSE").write_text(APACHE_LICENSE_SHORT, encoding="utf-8")
-    shutil.copy2(ad_dir / "CITATION.cff", REPO_ROOT / "CITATION.cff")
 
     print(f"Built clean HF v1.0 release bundles in {DIST_DIR}: adapter, mlx_overlay, pytorch_overlay", flush=True)
 
