@@ -479,6 +479,99 @@ def test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp() -> N
     assert resolve_supercharged_thinking_budget(SimpleNamespace(thinking_budget=1024, max_tokens=600), 2048) == 400
 
 
+def test_omlx_extract_guard_ordering_and_none_cache_slots() -> None:
+    """Verify `_extract_with_slots` handles `None` cache entries safely and survives `oMLX`'s post-load
+    `apply_arrays_cache_extract_guard` without losing `_supercharge_slots`."""
+    prompts, decode_fn = _make_toy_codec()
+    rtr, routed, _ = _build_test_router_and_sidecar()
+    rt = SuperchargeBatchRuntime(rtr, routed, decode_fn=decode_fn)
+
+    class _AllNoneProbeCache:
+        def __init__(self, size: int = 2) -> None:
+            self.cache: List[Optional[mx.array]] = [None] * size
+
+        def extract(self, idx: int) -> "_AllNoneProbeCache":
+            out = _AllNoneProbeCache(len(self.cache))
+            # Unpatched `mlx_vlm.models.cache.ArraysCache.extract` subscripts `None` -> `TypeError`
+            out.cache = [c[idx : idx + 1] for c in self.cache]  # type: ignore[index]
+            return out
+
+    patch_arrays_cache_supercharge_lifecycle(_AllNoneProbeCache)
+    assert getattr(_AllNoneProbeCache.extract, "_omlx_none_guard", False) is True
+
+    probe = _AllNoneProbeCache(2)
+    probe._supercharge_slots = [rt.make_slot_from_tokens(prompts["zh_spin_direct"], 1)]
+    extracted = probe.extract(0)
+    assert extracted.cache == [None, None]
+    assert hasattr(extracted, "_supercharge_slots")
+    assert extracted._supercharge_slots[0].target_lang == "zh"
+
+
+def test_post_mixer_sidecar_cosine_fade_prevents_tail_drift() -> None:
+    """Verify post-mixer sidecar holds `1.0` through `zh_sidecar_full_steps`, cosine-tapers across
+    `[full_steps, fade_steps)`, drops to exact `0.0` at `>= fade_steps` on single-token decode,
+    and remains `1.0` across multi-token teacher-forced forwards."""
+    prompts, decode_fn = _make_toy_codec()
+    rtr, routed, ex = _build_test_router_and_sidecar(dim_hc=32, dim_mix=16)
+    rt = SuperchargeBatchRuntime(
+        rtr,
+        routed,
+        decode_fn=decode_fn,
+        zh_sidecar_full_steps=4,
+        zh_sidecar_fade_steps=8,
+    )
+
+    c_zh = [_DummyArraysCache(batch_size=1)]
+    p_zh = prompts["zh_spin_direct"]
+    rt.bind_prompt_batch(c_zh, [p_zh], [p_zh])
+    inp_pref = mx.array([p_zh], dtype=mx.int32)
+    slots = rt.ensure_slots(c_zh, inp_pref)
+    plans_pref = rt.build_step_plan(slots, inp_pref)
+
+    h_pref = mx.broadcast_to(mx.array(ex["spin"])[None, None, :], (1, len(p_zh), 32))
+    for lid in (19, 23, 27):
+        h_pref, _ = rt.apply_at_layer(lid, h_pref, None, None, slots, plans_pref)
+    _ = rt.apply_post_mixer(h_pref[:, :, :16], slots, plans_pref)
+    assert slots[0].router.gate_triggered is True
+    assert slots[0].answer_decode_steps == 1  # Answer Token #0 already predicted by prefill end
+
+    base_vec = mx.ones((1, 1, 16), dtype=mx.float32) * 0.5
+    mx.eval(base_vec)
+    full_out = routed.zh_sidecar(base_vec)
+    mx.eval(full_out)
+    full_shift = float(np.max(np.abs(np.array(full_out) - np.array(base_vec))))
+    assert full_shift > 1e-3
+
+    shifts: List[float] = []
+    for tok_id in range(10):
+        inp1 = mx.array([[300 + tok_id]], dtype=mx.int32)
+        pl1 = rt.build_step_plan(slots, inp1)
+        out1 = rt.apply_post_mixer(base_vec, slots, pl1)
+        mx.eval(out1)
+        shifts.append(float(np.max(np.abs(np.array(out1) - np.array(base_vec)))))
+
+    # Steps `answer_decode_steps = 1, 2, 3` (`< 4`) must have exact full shift
+    for idx in (0, 1, 2):
+        assert abs(shifts[idx] - full_shift) < 1e-6
+    # Steps `answer_decode_steps = 4, 5, 6, 7` (`4..7`) must strictly decrease inside `(0, full_shift)`
+    for idx in (3, 4, 5, 6):
+        assert 0.0 < shifts[idx] < full_shift
+        if idx > 3:
+            assert shifts[idx] < shifts[idx - 1]
+    # Steps `answer_decode_steps >= 8` (`idx >= 7`) must have exact `0.0` shift
+    for idx in (7, 8, 9):
+        assert shifts[idx] == 0.0
+
+    # Multi-token teacher-forced slice (`seq_len == 6 > 1`) still applies full `1.0` weight even when `answer_decode_steps >= 8`!
+    inp_tf = mx.array([[401, 402, 403, 404, 405, 406]], dtype=mx.int32)
+    pl_tf = rt.build_step_plan(slots, inp_tf)
+    tf_base = mx.broadcast_to(base_vec, (1, 6, 16))
+    tf_out = rt.apply_post_mixer(tf_base, slots, pl_tf, advance_step=False)
+    mx.eval(tf_out)
+    tf_shift = float(np.max(np.abs(np.array(tf_out) - np.array(tf_base))))
+    assert abs(tf_shift - full_shift) < 1e-6
+
+
 if __name__ == "__main__":
     test_token_turn_extraction_and_thinking_inference()
     test_arrays_cache_lifecycle_preserves_slot_isolation()
@@ -486,4 +579,6 @@ if __name__ == "__main__":
     test_held_back_last_token_and_external_prefill_parity()
     test_live_mlx_batch_generator_deque_insert_and_step()
     test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp()
+    test_omlx_extract_guard_ordering_and_none_cache_slots()
+    test_post_mixer_sidecar_cosine_fade_prevents_tail_drift()
     print("ALL OMLX LIVE PATCH TESTS PASSED")

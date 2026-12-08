@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextvars
 import copy
 import logging
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -214,6 +215,7 @@ class SlotSuperchargeState:
     in_thinking: bool = False
     prefill_remaining: int = 0
     cur_chunk_len: Optional[int] = None
+    answer_decode_steps: int = 0
 
     def clone(self) -> "SlotSuperchargeState":
         cloned_rtr = clone_router_state_only(self.router)
@@ -225,6 +227,7 @@ class SlotSuperchargeState:
             in_thinking=self.in_thinking,
             prefill_remaining=self.prefill_remaining,
             cur_chunk_len=self.cur_chunk_len,
+            answer_decode_steps=self.answer_decode_steps,
         )
 
 
@@ -290,12 +293,18 @@ def patch_arrays_cache_supercharge_lifecycle(cache_cls: Any) -> None:
 
     if orig_extract is not None:
         def _extract_with_slots(self: Any, idx: int) -> Any:
-            sub = orig_extract(self, idx)
+            raw_list = getattr(self, "cache", None)
+            if isinstance(raw_list, list) and any(c is None for c in raw_list):
+                sub = type(self)(len(raw_list))
+                sub.cache = [None if c is None else c[idx : idx + 1] for c in raw_list]
+            else:
+                sub = orig_extract(self, idx)
             slots = getattr(self, "_supercharge_slots", None)
             if slots is not None and 0 <= int(idx) < len(slots):
                 sub._supercharge_slots = [slots[int(idx)].clone()]
             return sub
 
+        _extract_with_slots._omlx_none_guard = True  # type: ignore[attr-defined]
         cache_cls.extract = _extract_with_slots
 
     if orig_merge is not None:
@@ -352,12 +361,33 @@ class SuperchargeBatchRuntime:
         base_router: UniversalSubspaceIntervention,
         routed_sidecar: ScriptRoutedSidecar,
         decode_fn: Optional[Callable[[Sequence[int]], str]] = None,
+        *,
+        zh_sidecar_full_steps: int = 8,
+        zh_sidecar_fade_steps: int = 16,
+        en_sidecar_full_steps: int = 16,
+        en_sidecar_fade_steps: int = 32,
     ) -> None:
         self.base_router = base_router
         self.routed_sidecar = routed_sidecar
         self.decode_fn = decode_fn
         self.target_layers = frozenset(base_router.layers)
         self.enabled: bool = True
+        self.zh_sidecar_full_steps = int(zh_sidecar_full_steps)
+        self.zh_sidecar_fade_steps = int(zh_sidecar_fade_steps)
+        self.en_sidecar_full_steps = int(en_sidecar_full_steps)
+        self.en_sidecar_fade_steps = int(en_sidecar_fade_steps)
+
+    def sidecar_step_weight(self, route_lang: str, answer_step: int) -> float:
+        """Cosine-taper post-mixer sidecar strength after the opening answer-commitment window."""
+        full_n = self.zh_sidecar_full_steps if route_lang == "zh" else self.en_sidecar_full_steps
+        fade_n = self.zh_sidecar_fade_steps if route_lang == "zh" else self.en_sidecar_fade_steps
+        if fade_n <= 0 or answer_step < full_n:
+            return 1.0
+        if answer_step >= fade_n:
+            return 0.0
+        span = max(1, fade_n - full_n + 1)
+        progress = (answer_step - full_n + 1) / float(span)
+        return 0.5 * (1.0 + math.cos(math.pi * progress))
 
     def is_active(self) -> bool:
         if not self.enabled:
@@ -615,6 +645,17 @@ class SuperchargeBatchRuntime:
         batch_size = int(mixed.shape[0])
         seq_len = int(mixed.shape[1])
 
+        def _apply_weighted_sc(sc: Any, x: mx.array, weight: float) -> mx.array:
+            if weight <= 0.0:
+                return x
+            if weight >= 1.0:
+                return sc(x)
+            w_arr = mx.array(weight, dtype=x.dtype)
+            if hasattr(sc, "delta"):
+                return x + sc.delta(x) * w_arr
+            out = sc(x)
+            return x + (out - x) * w_arr
+
         def _transform_row(row_m: mx.array, slot: SlotSuperchargeState, plan: _RowStepPlan) -> mx.array:
             if not plan.post_mixer_active or slot.suppress_transform:
                 return row_m
@@ -628,16 +669,26 @@ class SuperchargeBatchRuntime:
             sc = self.routed_sidecar.select_sidecar(route_lang)
             if sc is None:
                 return row_m
+            is_single_answer_decode = (
+                seq_len == 1 and plan.consumed_prefill == 0 and plan.think_close_idx is None
+            )
+            weight = (
+                self.sidecar_step_weight(route_lang, slot.answer_decode_steps)
+                if is_single_answer_decode
+                else 1.0
+            )
+            if weight <= 0.0:
+                return row_m
             st = plan.post_mixer_start
             en = plan.valid_len
             if st >= en:
                 return row_m
             if st == 0 and en == seq_len:
-                return sc(row_m)
+                return _apply_weighted_sc(sc, row_m, weight)
             parts = []
             if st > 0:
                 parts.append(row_m[:, :st, :])
-            parts.append(sc(row_m[:, st:en, :]))
+            parts.append(_apply_weighted_sc(sc, row_m[:, st:en, :], weight))
             if en < seq_len:
                 parts.append(row_m[:, en:, :])
             return mx.concatenate(parts, axis=1)
@@ -652,6 +703,12 @@ class SuperchargeBatchRuntime:
             for slot, plan in zip(slots, plans):
                 if plan.consumed_prefill > 0:
                     slot.prefill_remaining = max(0, slot.prefill_remaining - plan.consumed_prefill)
+                if plan.next_in_thinking:
+                    slot.answer_decode_steps = 0
+                elif plan.consumed_prefill > 0 or plan.think_close_idx is not None:
+                    slot.answer_decode_steps = 1 if slot.prefill_remaining == 0 else 0
+                elif seq_len == 1:
+                    slot.answer_decode_steps += 1
                 slot.in_thinking = plan.next_in_thinking
                 slot.cur_chunk_len = None
 
@@ -725,6 +782,14 @@ def configure_omlx_supercharge_for_model(
 
 def _install_omlx_class_hooks() -> None:
     """Idempotently hook `ArraysCache`, `PromptProcessingBatch`, and `Qwen4ExpModel.__call__`."""
+    try:
+        from omlx.patches.arrays_cache_extract import apply_arrays_cache_extract_guard
+        from omlx.patches.arrays_cache_metadata import apply_arrays_cache_metadata_patch
+
+        apply_arrays_cache_metadata_patch()
+        apply_arrays_cache_extract_guard()
+    except ImportError:
+        pass
     try:
         from mlx_lm.models.cache import ArraysCache as LMArraysCache
 
