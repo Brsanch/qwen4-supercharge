@@ -13,6 +13,7 @@ results/*
 !results/public_v1_benchmarks.json
 !results/v3_benchmark_summary.json
 !results/SHA256SUMS
+experiments/
 scratch/
 
 # Python / test / OS artifacts
