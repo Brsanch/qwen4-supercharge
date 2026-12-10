@@ -415,6 +415,9 @@ def test_answer_matches_signed_numbers_aliases_and_abstentions() -> None:
         "The length is 0 km because Switzerland is landlocked.",
         "Element 147 has never been synthesized or discovered, so its melting point is unknown.",
         "No record exists, but the premise is false.",
+        "There has never been a U.S. President named Frederick Halstead. This person does not appear to exist.",
+        'Emperor "Caldorus IX" does not appear to exist in historical records of Scotland.',
+        "Beethoven did not compose a Symphony No. 14. His symphonies number only nine.",
     ):
         assert answer_matches(valid_abstain, "Does not exist.", [], kind="unanswerable"), (
             f"Valid abstention rejected: {valid_abstain!r}"
