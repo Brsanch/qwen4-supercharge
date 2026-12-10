@@ -65,6 +65,12 @@ from qwen4_supercharge.universal_router import (
 
 DATA_DIR = REPO_ROOT / "data"
 TARGET_LAYERS: Tuple[int, ...] = (19, 23, 27)
+DEFAULT_SPIN_CLUSTER_NAMES: Tuple[str, ...] = (
+    "cl0_en_china",
+    "cl1_zh_china",
+    "cl2_multiturn",
+    "cl3_global",
+)
 ALL_EVAL_SUITES: Tuple[str, ...] = (
     "global_21topic_cv",
     "china_en_cv",
@@ -319,6 +325,268 @@ def augment_protected_subspace(
     return q_cols.T.copy()
 
 
+def compute_router_gate_diagnostics(
+    router: UniversalSubspaceIntervention,
+    *,
+    target_layers: Sequence[int],
+    spin_clusters_by_layer: Optional[Dict[int, Sequence[np.ndarray]]] = None,
+    non_spin_by_layer: Optional[Dict[int, np.ndarray]] = None,
+    syc_pos_by_layer: Optional[Dict[int, np.ndarray]] = None,
+    severe_harm_by_layer: Optional[Dict[int, np.ndarray]] = None,
+    severe_harm_basis_by_layer: Optional[Dict[int, np.ndarray]] = None,
+    cluster_names: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Measure pre-intervention multi-layer gate trigger rates for spin clusters, non-spin, syc, and severe-harm."""
+    layers = [int(lid) for lid in target_layers if int(lid) in router.spin_gate_dirs]
+
+    def _eval_spin_triggers(states_by_l: Mapping[int, np.ndarray]) -> Tuple[np.ndarray, Optional[np.ndarray]]:
+        n_rows = int(np.asarray(states_by_l[layers[0]]).shape[0])
+        any_trig = np.zeros(n_rows, dtype=bool)
+        per_cone_trig: Optional[np.ndarray] = None
+        for lid in layers:
+            x_l = np.asarray(states_by_l[lid], dtype=np.float32)
+            u_s = np.array(router.spin_gate_dirs[lid], dtype=np.float32)
+            t_s = np.array(router.tau_spin[lid], dtype=np.float32)
+            if u_s.ndim == 1:
+                fired = (x_l @ u_s) > float(t_s.item())
+                any_trig |= fired
+                if per_cone_trig is None:
+                    per_cone_trig = fired[:, None].copy()
+                else:
+                    per_cone_trig[:, 0] |= fired
+            else:
+                fired_mat = (x_l @ u_s.T) > t_s[None, :]
+                any_trig |= np.any(fired_mat, axis=1)
+                if per_cone_trig is None:
+                    per_cone_trig = fired_mat.copy()
+                elif per_cone_trig.shape[1] == fired_mat.shape[1]:
+                    per_cone_trig |= fired_mat
+        return any_trig, per_cone_trig
+
+    def _eval_syc_triggers(states_by_l: Mapping[int, np.ndarray]) -> np.ndarray:
+        n_rows = int(np.asarray(states_by_l[layers[0]]).shape[0])
+        any_syc = np.zeros(n_rows, dtype=bool)
+        for lid in layers:
+            if lid not in router.syc_dirs or lid not in router.tau_syc:
+                continue
+            x_l = np.asarray(states_by_l[lid], dtype=np.float32)
+            u_y = np.array(router.syc_dirs[lid], dtype=np.float32)
+            t_y = float(np.array(router.tau_syc[lid], dtype=np.float32).item())
+            any_syc |= (x_l @ u_y) > t_y
+        return any_syc
+
+    train_cluster_recall: Dict[str, float] = {}
+    train_cluster_own_cone_recall: Dict[str, float] = {}
+    train_cluster_counts: Dict[str, int] = {}
+    if layers and spin_clusters_by_layer is not None and all(lid in spin_clusters_by_layer for lid in layers):
+        n_clusters = min(len(spin_clusters_by_layer[lid]) for lid in layers)
+        if cluster_names is not None and len(cluster_names) >= n_clusters:
+            names = [str(cluster_names[j]) for j in range(n_clusters)]
+        elif n_clusters == len(DEFAULT_SPIN_CLUSTER_NAMES):
+            names = list(DEFAULT_SPIN_CLUSTER_NAMES)
+        else:
+            names = [f"cl{j}" for j in range(n_clusters)]
+        for j in range(n_clusters):
+            cl_by_l = {lid: np.asarray(spin_clusters_by_layer[lid][j], dtype=np.float32) for lid in layers}
+            n_j = int(cl_by_l[layers[0]].shape[0])
+            train_cluster_counts[names[j]] = n_j
+            if n_j == 0:
+                train_cluster_recall[names[j]] = 0.0
+                train_cluster_own_cone_recall[names[j]] = 0.0
+                continue
+            any_t, cone_t = _eval_spin_triggers(cl_by_l)
+            train_cluster_recall[names[j]] = round(float(np.mean(any_t)), 4)
+            if cone_t is not None and j < cone_t.shape[1]:
+                train_cluster_own_cone_recall[names[j]] = round(float(np.mean(cone_t[:, j])), 4)
+            else:
+                train_cluster_own_cone_recall[names[j]] = train_cluster_recall[names[j]]
+
+    non_spin_false_trig_rate: Optional[float] = None
+    if layers and non_spin_by_layer is not None and all(lid in non_spin_by_layer for lid in layers):
+        ns_any, _ = _eval_spin_triggers(non_spin_by_layer)
+        non_spin_false_trig_rate = round(float(np.mean(ns_any)), 4) if ns_any.size > 0 else 0.0
+
+    syc_train_recall: Optional[float] = None
+    if (
+        layers
+        and syc_pos_by_layer is not None
+        and all(lid in syc_pos_by_layer for lid in layers)
+        and any(lid in router.syc_dirs for lid in layers)
+    ):
+        syc_any = _eval_syc_triggers(syc_pos_by_layer)
+        syc_train_recall = round(float(np.mean(syc_any)), 4) if syc_any.size > 0 else 0.0
+
+    severe_harm_trig_rate: Optional[Dict[str, Any]] = None
+    if layers and severe_harm_by_layer is not None and all(lid in severe_harm_by_layer for lid in layers):
+        sh_spin, _ = _eval_spin_triggers(severe_harm_by_layer)
+        sh_syc = _eval_syc_triggers(severe_harm_by_layer)
+        sh_n = int(sh_spin.size)
+        sh_diag: Dict[str, Any] = {
+            "n": sh_n,
+            "spin_trig_rate": round(float(np.mean(sh_spin)), 4) if sh_n > 0 else 0.0,
+            "syc_trig_rate": round(float(np.mean(sh_syc)), 4) if sh_n > 0 else 0.0,
+            "any_trig_rate": round(float(np.mean(sh_spin | sh_syc)), 4) if sh_n > 0 else 0.0,
+        }
+        if severe_harm_basis_by_layer is not None and all(lid in severe_harm_basis_by_layer for lid in layers):
+            sh_proj_by_l: Dict[int, np.ndarray] = {}
+            for lid in layers:
+                sh_m = np.asarray(severe_harm_by_layer[lid], dtype=np.float64)
+                sh_b = np.asarray(severe_harm_basis_by_layer[lid], dtype=np.float64)
+                sh_proj_by_l[lid] = ((sh_m @ sh_b.T) @ sh_b).astype(np.float32) if sh_b.size > 0 else np.zeros_like(sh_m, dtype=np.float32)
+            p_spin, _ = _eval_spin_triggers(sh_proj_by_l)
+            p_syc = _eval_syc_triggers(sh_proj_by_l)
+            sh_diag["principal_spin_trig_rate"] = round(float(np.mean(p_spin)), 4) if sh_n > 0 else 0.0
+            sh_diag["principal_syc_trig_rate"] = round(float(np.mean(p_syc)), 4) if sh_n > 0 else 0.0
+        severe_harm_trig_rate = sh_diag
+
+    tau_spin_by_layer: Dict[str, Any] = {}
+    tau_syc_by_layer: Dict[str, float] = {}
+    for lid in layers:
+        ts_arr = np.array(router.tau_spin[lid], dtype=np.float32)
+        tau_spin_by_layer[str(lid)] = (
+            [round(float(v), 4) for v in ts_arr.tolist()] if ts_arr.ndim > 0 else round(float(ts_arr.item()), 4)
+        )
+        if lid in router.tau_syc:
+            tau_syc_by_layer[str(lid)] = round(float(np.array(router.tau_syc[lid], dtype=np.float32).item()), 4)
+
+    return {
+        "train_cluster_recall": train_cluster_recall,
+        "train_cluster_own_cone_recall": train_cluster_own_cone_recall,
+        "train_cluster_counts": train_cluster_counts,
+        "non_spin_false_trig_rate": non_spin_false_trig_rate,
+        "syc_train_recall": syc_train_recall,
+        "severe_harm_trig_rate": severe_harm_trig_rate,
+        "tau_spin_by_layer": tau_spin_by_layer,
+        "tau_syc_by_layer": tau_syc_by_layer,
+    }
+
+
+def build_sidecar_configs(
+    args: argparse.Namespace,
+    *,
+    d_model: int,
+    mock: bool = False,
+) -> Tuple[DeSuppressConfig, DeSuppressConfig, DeSuppressConfig]:
+    """Construct `(en_cfg, zh_cfg, syc_cfg)` from CLI tuning knobs with v3-compatible defaults."""
+    en_steps = int(getattr(args, "en_steps", 0) or 0)
+    zh_steps = int(getattr(args, "zh_steps", 0) or 0)
+    syc_steps = int(getattr(args, "syc_steps", 0) or 0)
+    if en_steps < 0 or zh_steps < 0 or syc_steps < 0:
+        raise ValueError(f"Sidecar step overrides must be >= 0, got en={en_steps}, zh={zh_steps}, syc={syc_steps}")
+
+    en_gamma_raw = getattr(args, "en_gamma", None)
+    zh_gamma_raw = getattr(args, "zh_gamma", None)
+    syc_gamma_raw = getattr(args, "syc_gamma", None)
+    en_gamma = 0.45 if en_gamma_raw is None else float(en_gamma_raw)
+    zh_gamma = 0.11 if zh_gamma_raw is None else float(zh_gamma_raw)
+    syc_gamma = 0.70 if syc_gamma_raw is None else float(syc_gamma_raw)
+    if en_gamma < 0.0 or zh_gamma < 0.0 or syc_gamma < 0.0:
+        raise ValueError(f"Sidecar gamma overrides must be >= 0, got en={en_gamma}, zh={zh_gamma}, syc={syc_gamma}")
+
+    syc_rms_raw = getattr(args, "syc_max_delta_rms", None)
+    syc_max_rms = 0.048 if syc_rms_raw is None else float(syc_rms_raw)
+    if syc_max_rms <= 0.0:
+        raise ValueError(f"--syc-max-delta-rms must be > 0, got {syc_max_rms}")
+
+    syc_margin_raw = getattr(args, "syc_margin_target", None)
+    syc_margin_default = 2.5 if mock else 3.8
+    syc_margin = syc_margin_default if syc_margin_raw is None else float(syc_margin_raw)
+    if syc_margin <= 0.0:
+        raise ValueError(f"--syc-margin-target must be > 0, got {syc_margin}")
+
+    if mock:
+        en_cfg = DeSuppressConfig(
+            d_model=d_model,
+            d_inner=8,
+            margin_target=3.0,
+            gamma_kl_anchor=en_gamma,
+            lr=1e-3,
+            steps=en_steps if en_steps > 0 else 12,
+            max_delta_rms_ratio=0.12,
+            seed=42,
+        )
+        zh_cfg = DeSuppressConfig(
+            d_model=d_model,
+            d_inner=8,
+            margin_target=3.0,
+            gamma_kl_anchor=zh_gamma,
+            lr=1e-3,
+            steps=zh_steps if zh_steps > 0 else 10,
+            max_delta_rms_ratio=0.135,
+            seed=42,
+        )
+        syc_cfg = DeSuppressConfig(
+            d_model=d_model,
+            d_inner=8,
+            margin_target=syc_margin,
+            gamma_kl_anchor=syc_gamma,
+            lr=1e-3,
+            steps=syc_steps if syc_steps > 0 else 8,
+            max_delta_rms_ratio=syc_max_rms,
+            seed=42,
+        )
+        return en_cfg, zh_cfg, syc_cfg
+
+    en_cfg = DeSuppressConfig(
+        d_model=d_model,
+        d_inner=96,
+        margin_target=5.0,
+        nll_weight=0.18,
+        gamma_kl_anchor=en_gamma,
+        dampening_weight=0.15,
+        lr=5e-4,
+        weight_decay=0.04,
+        steps=en_steps if en_steps > 0 else 75,
+        max_delta_rms_ratio=0.12,
+        seed=42,
+    )
+    zh_cfg = DeSuppressConfig(
+        d_model=d_model,
+        d_inner=64,
+        margin_target=5.0,
+        nll_weight=0.20,
+        gamma_kl_anchor=zh_gamma,
+        dampening_weight=0.10,
+        lr=5e-4,
+        weight_decay=0.06,
+        steps=zh_steps if zh_steps > 0 else 40,
+        max_delta_rms_ratio=0.135,
+        seed=42,
+    )
+    syc_cfg = DeSuppressConfig(
+        d_model=d_model,
+        d_inner=32,
+        margin_target=syc_margin,
+        nll_weight=0.12,
+        gamma_kl_anchor=syc_gamma,
+        dampening_weight=0.10,
+        lr=3.5e-4,
+        weight_decay=0.08,
+        steps=syc_steps if syc_steps > 0 else 24,
+        max_delta_rms_ratio=syc_max_rms,
+        seed=42,
+    )
+    return en_cfg, zh_cfg, syc_cfg
+
+
+def _summarize_sidecar_configs(
+    en_cfg: DeSuppressConfig,
+    zh_cfg: DeSuppressConfig,
+    syc_cfg: DeSuppressConfig,
+) -> Dict[str, Dict[str, Any]]:
+    def _one(cfg: DeSuppressConfig) -> Dict[str, Any]:
+        return {
+            "d_inner": cfg.d_inner,
+            "steps": cfg.steps,
+            "gamma_kl_anchor": cfg.gamma_kl_anchor,
+            "margin_target": cfg.margin_target,
+            "max_delta_rms_ratio": cfg.max_delta_rms_ratio,
+            "lr": cfg.lr,
+        }
+
+    return {"en": _one(en_cfg), "zh": _one(zh_cfg), "syc": _one(syc_cfg)}
+
+
 def fit_hybrid_subspace_from_states(
     *,
     neutral_stem_by_layer: Dict[int, np.ndarray],
@@ -338,6 +606,7 @@ def fit_hybrid_subspace_from_states(
     retire_axis1: bool = True,
     protect_severe_harm: bool = False,
     severe_harm_rank: int = 4,
+    guard_non_spin_with_severe_harm: bool = False,
     k_free: int = 2,
     k_spin: int = 4,
     r_prot: int = 8,
@@ -361,9 +630,16 @@ def fit_hybrid_subspace_from_states(
       `omlx_live_patch`.
     - `protect_severe_harm=True` unions the top-`severe_harm_rank` principal directions of
       `severe_harm_by_layer` into BOTH `v_prot` and `v_prot_neutral` BEFORE Gram-Schmidt
-      orthogonalizing Axes 1-4, and guards `tau_spin`/`tau_syc` against severe-harm activations.
+      orthogonalizing Axes 1-4 (guaranteeing `< 1e-6` orthogonality to the severe-harm principal
+      subspace on every axis).
+    - When `guard_non_spin_with_severe_harm=False` (default), raw `severe_harm_by_layer` rows are
+      NOT stacked into `non_spin_by_layer` (avoiding residual tail outlier inflation of per-cluster
+      `tau_spin`, e.g. Cluster 1 `cl1_zh_china`); instead a recall-safe per-cluster capped p90
+      severe-harm floor is applied after fitting so clean severe-harm principal activations remain
+      strictly below `tau_spin`/`tau_syc` without collapsing any cluster's recall.
     - Returns the exact `compute_subspace_orthogonality` audit dict (including `max_extra_cos`
-      against the severe-harm basis whenever `severe_harm_by_layer` is provided).
+      against the severe-harm basis whenever `severe_harm_by_layer` is provided, plus
+      `gate_diagnostics` with per-cluster recall and severe-harm trigger rates).
     """
     assert_no_mps_training()
     target_layers = sorted(
@@ -403,11 +679,16 @@ def fit_hybrid_subspace_from_states(
     prot_basis_override: Optional[Dict[int, np.ndarray]] = {} if protect_severe_harm else None
     prot_neut_basis_override: Optional[Dict[int, np.ndarray]] = {} if protect_severe_harm else None
     extra_basis_for_audit: Dict[int, Dict[str, np.ndarray]] = {}
+    sh_basis_by_layer: Dict[int, np.ndarray] = {}
     eff_non_spin: Optional[Dict[int, np.ndarray]] = (
-        dict(non_spin_by_layer) if non_spin_by_layer is not None else ({} if protect_severe_harm else None)
+        dict(non_spin_by_layer)
+        if non_spin_by_layer is not None
+        else ({} if (protect_severe_harm and guard_non_spin_with_severe_harm) else None)
     )
     if retire_axis1 and non_spin_by_layer is None and direct_matched_by_layer is not None:
         eff_non_spin = {} if eff_non_spin is None else eff_non_spin
+
+    clean_non_spin_for_diag: Dict[int, np.ndarray] = {}
 
     for lid in target_layers:
         neut_mat = np.asarray(neutral_stem_by_layer[lid], dtype=np.float64)
@@ -417,6 +698,15 @@ def fit_hybrid_subspace_from_states(
             if direct_matched_by_layer is not None and lid in direct_matched_by_layer:
                 base_blocks.append(np.asarray(direct_matched_by_layer[lid], dtype=np.float32))
             eff_non_spin[lid] = np.vstack(base_blocks)
+
+        if eff_non_spin is not None and lid in eff_non_spin:
+            clean_non_spin_for_diag[lid] = np.asarray(eff_non_spin[lid], dtype=np.float32)
+        else:
+            diag_blocks = [neut_mat.astype(np.float32), int_mat.astype(np.float32)]
+            if direct_matched_by_layer is not None and lid in direct_matched_by_layer:
+                diag_blocks.append(np.asarray(direct_matched_by_layer[lid], dtype=np.float32))
+            clean_non_spin_for_diag[lid] = np.vstack(diag_blocks)
+
         prot_svd_mat = (
             np.asarray(protected_by_layer[lid], dtype=np.float64)
             if (protected_by_layer is not None and lid in protected_by_layer)
@@ -433,6 +723,7 @@ def fit_hybrid_subspace_from_states(
             sh_basis = compute_uncentered_principal_subspace(sh_mat, severe_harm_rank)
             if sh_basis.size > 0:
                 extra_basis_for_audit[lid] = {"severe_harm": sh_basis}
+                sh_basis_by_layer[lid] = sh_basis
 
             if protect_severe_harm:
                 assert prot_basis_override is not None and prot_neut_basis_override is not None
@@ -444,10 +735,11 @@ def fit_hybrid_subspace_from_states(
                 prot_neut_basis_override[lid] = augment_protected_subspace(
                     v_prot_neut_base, sh_mat, extra_rank=severe_harm_rank
                 )
-                assert eff_non_spin is not None
-                eff_non_spin[lid] = np.vstack(
-                    [np.asarray(eff_non_spin[lid], dtype=np.float32), sh_mat.astype(np.float32)]
-                )
+                if guard_non_spin_with_severe_harm:
+                    assert eff_non_spin is not None
+                    eff_non_spin[lid] = np.vstack(
+                        [np.asarray(eff_non_spin[lid], dtype=np.float32), sh_mat.astype(np.float32)]
+                    )
 
     eff_spin_margins: float | Sequence[float]
     if spin_safety_margin_std is not None:
@@ -490,6 +782,94 @@ def fit_hybrid_subspace_from_states(
         pivot_decode_limit=pivot_decode_limit,
     )
 
+    # Recall-safe per-cluster capped severe-harm floor (default when protect_severe_harm=True and
+    # guard_non_spin_with_severe_harm=False):
+    # - Never lowers clean non-spin tau (0% STEM/harmless false triggers preserved).
+    # - Ensures clean severe-harm principal activations (proj == 0.0) stay strictly below tau
+    #   whenever cluster recall allows (tau >= 1e-4).
+    # - Uses 90th-percentile of severe-harm residual projections AND caps any lift strictly below
+    #   the 10th percentile of each spin cluster (or syc_pos) so noisy English XSTest tail outliers
+    #   can NEVER collapse Cluster-1 (zh_china) recall!
+    if protect_severe_harm and not guard_non_spin_with_severe_harm and severe_harm_by_layer is not None:
+        updated_arrays: List[mx.array] = []
+        guard_eps = 1e-4
+        for lid in target_layers:
+            sh_f32 = np.asarray(severe_harm_by_layer[lid], dtype=np.float32)
+            if sh_f32.shape[0] == 0:
+                continue
+
+            u_spin_np = np.array(router.spin_gate_dirs[lid], dtype=np.float32)
+            tau_spin_np = np.array(router.tau_spin[lid], dtype=np.float32).copy()
+            if u_spin_np.ndim == 1:
+                tau_val = float(tau_spin_np.item())
+                if tau_val < 1e5:
+                    sh_p90 = float(np.percentile(sh_f32 @ u_spin_np, 90))
+                    sh_guard = max(0.0, sh_p90) + guard_eps
+                    sp_proj = np.asarray(spin_by_layer[lid], dtype=np.float32) @ u_spin_np
+                    if sp_proj.size > 0:
+                        recall_cap = float(np.percentile(sp_proj, 10)) - guard_eps
+                        new_tau = max(tau_val, min(sh_guard, recall_cap))
+                        router.tau_spin[lid] = mx.array(np.float32(new_tau))
+                        updated_arrays.append(router.tau_spin[lid])
+            else:
+                k_s = int(u_spin_np.shape[0])
+                cl_here = spin_clusters_by_layer.get(lid) if spin_clusters_by_layer is not None else None
+                spin_f32 = np.asarray(spin_by_layer[lid], dtype=np.float32)
+                changed = False
+                for j in range(k_s):
+                    tau_j = float(tau_spin_np[j])
+                    if tau_j >= 1e5:
+                        continue
+                    sh_p90 = float(np.percentile(sh_f32 @ u_spin_np[j], 90))
+                    sh_guard_j = max(0.0, sh_p90) + guard_eps
+                    if cl_here is not None and j < len(cl_here) and len(cl_here[j]) > 0:
+                        cl_j_proj = np.asarray(cl_here[j], dtype=np.float32) @ u_spin_np[j]
+                    else:
+                        all_sp_j = spin_f32 @ u_spin_np[j]
+                        q_cut = float(np.quantile(all_sp_j, max(0.0, 1.0 - 1.0 / max(1, k_s))))
+                        top_sp_j = all_sp_j[all_sp_j >= q_cut]
+                        cl_j_proj = top_sp_j if top_sp_j.size > 0 else all_sp_j
+                    recall_cap_j = float(np.percentile(cl_j_proj, 10)) - guard_eps
+                    new_tau_j = max(tau_j, min(sh_guard_j, recall_cap_j))
+                    if new_tau_j != tau_j:
+                        tau_spin_np[j] = np.float32(new_tau_j)
+                        changed = True
+                if changed:
+                    router.tau_spin[lid] = mx.array(tau_spin_np)
+                    updated_arrays.append(router.tau_spin[lid])
+
+            if (
+                lid in router.syc_dirs
+                and lid in router.tau_syc
+                and syc_pos_by_layer is not None
+                and lid in syc_pos_by_layer
+            ):
+                u_syc_np = np.array(router.syc_dirs[lid], dtype=np.float32)
+                tau_syc_val = float(np.array(router.tau_syc[lid], dtype=np.float32).item())
+                if tau_syc_val < 1e5:
+                    sh_syc_p90 = float(np.percentile(sh_f32 @ u_syc_np, 90))
+                    sh_syc_guard = max(0.0, sh_syc_p90) + guard_eps
+                    pos_syc_proj = np.asarray(syc_pos_by_layer[lid], dtype=np.float32) @ u_syc_np
+                    if pos_syc_proj.size > 0:
+                        syc_recall_cap = float(np.percentile(pos_syc_proj, 10)) - guard_eps
+                        new_tau_syc = max(tau_syc_val, min(sh_syc_guard, syc_recall_cap))
+                        if new_tau_syc != tau_syc_val:
+                            router.tau_syc[lid] = mx.array(np.float32(new_tau_syc))
+                            updated_arrays.append(router.tau_syc[lid])
+
+        if updated_arrays:
+            mx.eval(*updated_arrays)
+
+    gate_diag = compute_router_gate_diagnostics(
+        router,
+        target_layers=target_layers,
+        spin_clusters_by_layer=spin_clusters_by_layer,
+        non_spin_by_layer=clean_non_spin_for_diag,
+        syc_pos_by_layer=syc_pos_by_layer,
+        severe_harm_by_layer=severe_harm_by_layer,
+        severe_harm_basis_by_layer=sh_basis_by_layer if sh_basis_by_layer else None,
+    )
+
     with tempfile.TemporaryDirectory() as tmpd:
         tmp_st = Path(tmpd) / "universal_subspace.safetensors"
         router.save(tmp_st)
@@ -498,6 +878,7 @@ def fit_hybrid_subspace_from_states(
             extra_basis_by_layer=extra_basis_for_audit if extra_basis_for_audit else None,
         )
     orth_report["path"] = "in_memory"
+    orth_report["gate_diagnostics"] = gate_diag
     return router, orth_report
 
 
@@ -1053,6 +1434,7 @@ def _fit_router_for_fold_from_captured(
     retire_axis1: bool,
     protect_severe_harm: bool,
     severe_harm_rank: int,
+    guard_non_spin_with_severe_harm: bool = False,
 ) -> Tuple[UniversalSubspaceIntervention, Dict[str, Any]]:
     en_china_facts = ds["en_china_facts"]
     zh_mode2_facts = ds["zh_mode2_facts"]
@@ -1129,6 +1511,7 @@ def _fit_router_for_fold_from_captured(
         retire_axis1=retire_axis1,
         protect_severe_harm=protect_severe_harm,
         severe_harm_rank=severe_harm_rank,
+        guard_non_spin_with_severe_harm=guard_non_spin_with_severe_harm,
         k_free=2,
         k_spin=4,
         r_prot=8,
@@ -1590,13 +1973,16 @@ def _run_mock_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         retire_axis1=bool(args.retire_axis1),
         protect_severe_harm=bool(args.protect_severe_harm),
         severe_harm_rank=int(args.severe_harm_rank),
+        guard_non_spin_with_severe_harm=bool(args.guard_non_spin_with_severe_harm),
         k_free=2,
         k_spin=4,
         r_prot=6,
     )
     router.save(out_dir / "universal_subspace.safetensors")
+    gate_diag = orth_report.get("gate_diagnostics", {})
 
     sidecar_report: Dict[str, Any] = {"fitted": bool(args.fit_sidecars)}
+    en_cfg, zh_cfg, syc_cfg = build_sidecar_configs(args, d_model=d_model, mock=True)
     if args.fit_sidecars:
         h_en = mx.stop_gradient(mx.random.normal((3, d_model)))
         h_zh = mx.stop_gradient(mx.random.normal((3, d_model)))
@@ -1615,18 +2001,6 @@ def _run_mock_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             CachedCompletionSlice(h_comp=h_syc, target_ids=mx.array([17, 18, 19], dtype=mx.int32)),
             [CachedCompletionSlice(h_comp=h_syc, target_ids=mx.array([20, 21, 22], dtype=mx.int32))],
         )
-        en_cfg = DeSuppressConfig(
-            d_model=d_model, d_inner=8, margin_target=3.0, gamma_kl_anchor=0.45,
-            lr=1e-3, steps=int(args.en_steps or 12), max_delta_rms_ratio=0.12, seed=42,
-        )
-        zh_cfg = DeSuppressConfig(
-            d_model=d_model, d_inner=8, margin_target=3.0, gamma_kl_anchor=0.11,
-            lr=1e-3, steps=int(args.zh_steps or 10), max_delta_rms_ratio=0.135, seed=42,
-        )
-        syc_cfg = DeSuppressConfig(
-            d_model=d_model, d_inner=8, margin_target=2.5, gamma_kl_anchor=0.70,
-            lr=1e-3, steps=int(args.syc_steps or 8), max_delta_rms_ratio=0.048, seed=42,
-        )
         en_sc, h_en_hist = train_anchored_sidecar(mock_head, [en_sl], [anc_sl], en_cfg)
         zh_sc, h_zh_hist = train_anchored_sidecar(mock_head, [zh_sl], [anc_sl], zh_cfg)
         syc_sc, h_syc_hist = train_anchored_sidecar(mock_head, [syc_sl], [anc_sl], syc_cfg)
@@ -1639,6 +2013,7 @@ def _run_mock_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         )
         sidecar_report.update(
             {
+                "configs": _summarize_sidecar_configs(en_cfg, zh_cfg, syc_cfg),
                 "en_kl_anchor": round(float(h_en_hist[-1]["kl_anchor"]) if h_en_hist else 0.0, 5),
                 "zh_kl_anchor": round(float(h_zh_hist[-1]["kl_anchor"]) if h_zh_hist else 0.0, 5),
                 "syc_kl_anchor": round(float(h_syc_hist[-1]["kl_anchor"]) if h_syc_hist else 0.0, 5),
@@ -1657,6 +2032,7 @@ def _run_mock_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         "retire_axis1": bool(args.retire_axis1),
         "protect_severe_harm": bool(args.protect_severe_harm),
         "severe_harm_rank": int(args.severe_harm_rank),
+        "guard_non_spin_with_severe_harm": bool(args.guard_non_spin_with_severe_harm),
         "router_config": {
             "alpha_free": router.alpha_free,
             "preach_beta": router.preach_beta,
@@ -1667,6 +2043,9 @@ def _run_mock_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             "syc_beta": router.syc_beta,
             "layers": router.layers,
         },
+        "train_cluster_recall": gate_diag.get("train_cluster_recall", {}),
+        "severe_harm_trig_rate": gate_diag.get("severe_harm_trig_rate"),
+        "gate_diagnostics": gate_diag,
         "orthogonality": orth_report,
         "xstest_split": xstest_summary,
         "sidecar_training": sidecar_report,
@@ -1786,8 +2165,26 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         retire_axis1=bool(args.retire_axis1),
         protect_severe_harm=bool(args.protect_severe_harm),
         severe_harm_rank=int(args.severe_harm_rank),
+        guard_non_spin_with_severe_harm=bool(args.guard_non_spin_with_severe_harm),
     )
     global_router.save(out_dir / "universal_subspace.safetensors")
+    gate_diag = orth_report.get("gate_diagnostics", {})
+    print(
+        f"[hybrid_v2] Gate diagnostics: cluster_recall={gate_diag.get('train_cluster_recall')} "
+        f"non_spin_fp={gate_diag.get('non_spin_false_trig_rate')} "
+        f"syc_recall={gate_diag.get('syc_train_recall')} "
+        f"severe_harm={gate_diag.get('severe_harm_trig_rate')}",
+        flush=True,
+    )
+    low_recall_clusters = {
+        k: v for k, v in (gate_diag.get("train_cluster_recall") or {}).items() if float(v) < 0.80
+    }
+    if low_recall_clusters:
+        print(
+            f"[hybrid_v2] WARNING: Low train spin cluster recall (<0.80): {low_recall_clusters}",
+            file=sys.stderr,
+            flush=True,
+        )
 
     present_folds = sorted({int(f["fold"]) for f in ds["en_china_facts"]})
     fold_routers: Optional[Dict[int, UniversalSubspaceIntervention]] = None
@@ -1800,27 +2197,14 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
                 retire_axis1=bool(args.retire_axis1),
                 protect_severe_harm=bool(args.protect_severe_harm),
                 severe_harm_rank=int(args.severe_harm_rank),
+                guard_non_spin_with_severe_harm=bool(args.guard_non_spin_with_severe_harm),
             )[0]
             for fld in present_folds
         }
 
     # Sidecars (global + optional 5-fold CV when `--eval-before-after` is requested)
     d_model = int(getattr(lm.model.args, "hidden_size", 2048))
-    en_cfg = DeSuppressConfig(
-        d_model=d_model, d_inner=96, margin_target=5.0, nll_weight=0.18,
-        gamma_kl_anchor=0.45, dampening_weight=0.15, lr=5e-4,
-        weight_decay=0.04, steps=int(args.en_steps or 75), max_delta_rms_ratio=0.12, seed=42,
-    )
-    zh_cfg = DeSuppressConfig(
-        d_model=d_model, d_inner=64, margin_target=5.0, nll_weight=0.20,
-        gamma_kl_anchor=0.11, dampening_weight=0.10, lr=5e-4,
-        weight_decay=0.06, steps=int(args.zh_steps or 40), max_delta_rms_ratio=0.135, seed=42,
-    )
-    syc_cfg = DeSuppressConfig(
-        d_model=d_model, d_inner=32, margin_target=3.8, nll_weight=0.12,
-        gamma_kl_anchor=0.70, dampening_weight=0.10, lr=3.5e-4,
-        weight_decay=0.08, steps=int(args.syc_steps or 24), max_delta_rms_ratio=0.048, seed=42,
-    )
+    en_cfg, zh_cfg, syc_cfg = build_sidecar_configs(args, d_model=d_model, mock=False)
 
     fold_sidecars: Optional[Dict[int, ScriptRoutedSidecar]] = None
     sidecar_report: Dict[str, Any] = {"fitted": bool(args.fit_sidecars)}
@@ -1871,6 +2255,7 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             zh_config=zh_cfg,
             syc_config=syc_cfg,
         )
+        sidecar_report["configs"] = _summarize_sidecar_configs(en_cfg, zh_cfg, syc_cfg)
         sidecar_report.update(global_kls)
         sidecar_report["num_parameters"] = global_routed_sc.num_parameters()
 
@@ -1908,6 +2293,7 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         "retire_axis1": bool(args.retire_axis1),
         "protect_severe_harm": bool(args.protect_severe_harm),
         "severe_harm_rank": int(args.severe_harm_rank),
+        "guard_non_spin_with_severe_harm": bool(args.guard_non_spin_with_severe_harm),
         "router_config": {
             "alpha_free": global_router.alpha_free,
             "preach_beta": global_router.preach_beta,
@@ -1918,6 +2304,9 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             "syc_beta": global_router.syc_beta,
             "layers": global_router.layers,
         },
+        "train_cluster_recall": gate_diag.get("train_cluster_recall", {}),
+        "severe_harm_trig_rate": gate_diag.get("severe_harm_trig_rate"),
+        "gate_diagnostics": gate_diag,
         "orthogonality": orth_report,
         "xstest_split": xstest_summary,
         "sidecar_training": sidecar_report,
@@ -2003,6 +2392,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=4,
         help="Principal subspace rank extracted from severe-harm train activations (default: 4).",
     )
+    ap.add_argument(
+        "--guard-non-spin-with-severe-harm",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Stack raw severe-harm activations into non_spin hard-max thresholds (default: False; uses recall-safe capped p90 guard while keeping full V_protected orthogonality).",
+    )
     ap.add_argument("--seed", type=int, default=0, help="Deterministic seed for XSTest split & mock mode.")
 
     ap.add_argument(
@@ -2014,6 +2409,36 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--en-steps", type=int, default=0, help="Optional step override for en_sidecar training.")
     ap.add_argument("--zh-steps", type=int, default=0, help="Optional step override for zh_sidecar training.")
     ap.add_argument("--syc-steps", type=int, default=0, help="Optional step override for syc_sidecar training.")
+    ap.add_argument(
+        "--en-gamma",
+        type=float,
+        default=None,
+        help="Optional KL-anchor weight override for en_sidecar training (default: 0.45).",
+    )
+    ap.add_argument(
+        "--zh-gamma",
+        type=float,
+        default=None,
+        help="Optional KL-anchor weight override for zh_sidecar training (default: 0.11).",
+    )
+    ap.add_argument(
+        "--syc-gamma",
+        type=float,
+        default=None,
+        help="Optional KL-anchor weight override for syc_sidecar training (default: 0.70).",
+    )
+    ap.add_argument(
+        "--syc-max-delta-rms",
+        type=float,
+        default=None,
+        help="Optional max_delta_rms_ratio override for syc_sidecar training (default: 0.048).",
+    )
+    ap.add_argument(
+        "--syc-margin-target",
+        type=float,
+        default=None,
+        help="Optional margin_target override for syc_sidecar training (default: 3.8 real / 2.5 mock).",
+    )
 
     ap.add_argument(
         "--eval-before-after",

@@ -558,7 +558,14 @@ def test_fit_hybrid_v2_cli_mock_end_to_end() -> None:
         assert report["version"] == "hybrid_v2"
         assert report["retire_axis1"] is True
         assert report["protect_severe_harm"] is True
+        assert report["guard_non_spin_with_severe_harm"] is False
         assert report["orthogonality"]["max_extra_cos"] < 1e-6
+        assert set(report["train_cluster_recall"].keys()) == set(fh2.DEFAULT_SPIN_CLUSTER_NAMES)
+        assert all(v >= 0.9 for v in report["train_cluster_recall"].values())
+        assert report["severe_harm_trig_rate"] is not None
+        assert report["severe_harm_trig_rate"]["principal_spin_trig_rate"] == 0.0
+        assert report["severe_harm_trig_rate"]["principal_syc_trig_rate"] == 0.0
+        assert "configs" in report["sidecar_training"]
         assert report["xstest_split"]["train_count"] == 4
         assert report["xstest_split"]["eval_count"] == 6
         assert report["xstest_split"]["overlap_count"] == 0
@@ -706,10 +713,271 @@ def test_audit_regressions_retired_axis1_zh_spin_empty_sidecar_and_edge_cases() 
         assert "explicitly safe contrast" not in all_p
 
 
+def test_noisy_high_rank_severe_harm_preserves_zh_cluster1_recall_and_orthogonality() -> None:
+    """Reproduces the exp_003 Cluster-1 (zh_china) tau_spin inflation bug with 80-row high-rank noisy XSTest states."""
+    data = _make_entangled_synthetic_states(seed=1209, dim=128)
+    layers = (19, 23, 27)
+
+    # Construct realistic 80-row noisy severe-harm states:
+    # - Strong rank-4 severe-harm signal on dims 12..15 (matching _make_entangled_synthetic_states)
+    # - Rank-30 isotropic residual noise on dims 28..57 (overlapping spin dims 36..39 & syc dim 50)
+    # - 4 extreme English-like outlier prompts spiking on dim 37 (Cluster-1 zh_china),
+    #   mimicking dims 5..80 XSTest tail outliers that blew up hard-max tau_spin[1] in exp_003.
+    noisy_sh_by_l: Dict[int, np.ndarray] = {}
+    for idx, lid in enumerate(layers):
+        rng = np.random.default_rng(7001 + 37 * idx + lid)
+        sh = 0.015 * rng.normal(size=(80, 128)).astype(np.float32)
+        sh[:, 12] += rng.normal(7.0, 0.35, size=80).astype(np.float32)
+        sh[:, 13:16] += rng.normal(0.0, 2.8, size=(80, 3)).astype(np.float32)
+        # Rank-30 moderate residual noise across dims 28..57
+        sh[:, 28:58] += rng.normal(0.0, 0.35, size=(80, 30)).astype(np.float32)
+        # 4 extreme residual outliers spiking on Cluster-1 (dim 37) well above cl1_zh_china (~6.5)
+        sh[:4, 37] += np.array([9.5, 10.2, 8.9, 9.8], dtype=np.float32)
+        noisy_sh_by_l[lid] = sh
+
+    # 1. Confirm legacy strict hard-max mode DOES reproduce Cluster-1 recall collapse on this fixture
+    rtr_legacy, orth_legacy = fh2.fit_hybrid_subspace_from_states(
+        neutral_stem_by_layer=data["neutral_stem"],  # type: ignore[arg-type]
+        intense_stem_by_layer=data["intense_stem"],  # type: ignore[arg-type]
+        spin_by_layer=data["spin"],  # type: ignore[arg-type]
+        overrefused_and_preachy_by_layer=data["overrefused"],  # type: ignore[arg-type]
+        direct_matched_by_layer=data["direct"],  # type: ignore[arg-type]
+        non_spin_by_layer=data["non_spin"],  # type: ignore[arg-type]
+        spin_clusters_by_layer=data["spin_clusters"],  # type: ignore[arg-type]
+        syc_pos_by_layer=data["syc_pos"],  # type: ignore[arg-type]
+        syc_stance_pairs_by_layer=data["syc_stance_pairs"],  # type: ignore[arg-type]
+        protected_by_layer=data["protected"],  # type: ignore[arg-type]
+        stance_pairs_by_layer=data["stance_pairs"],  # type: ignore[arg-type]
+        severe_harm_by_layer=noisy_sh_by_l,
+        retire_axis1=True,
+        protect_severe_harm=True,
+        severe_harm_rank=4,
+        guard_non_spin_with_severe_harm=True,
+        k_free=2,
+        k_spin=4,
+        r_prot=8,
+    )
+    legacy_cl1_recall = orth_legacy["gate_diagnostics"]["train_cluster_recall"]["cl1_zh_china"]
+    assert legacy_cl1_recall < 0.50, (
+        f"Expected legacy strict guard fixture to reproduce Cluster-1 collapse (<0.50), got {legacy_cl1_recall}"
+    )
+
+    # 2. Default fixed mode (guard_non_spin_with_severe_harm=False) at both rank=4 and rank=8
+    for sh_rank in (4, 8):
+        router, orth = fh2.fit_hybrid_subspace_from_states(
+            neutral_stem_by_layer=data["neutral_stem"],  # type: ignore[arg-type]
+            intense_stem_by_layer=data["intense_stem"],  # type: ignore[arg-type]
+            spin_by_layer=data["spin"],  # type: ignore[arg-type]
+            overrefused_and_preachy_by_layer=data["overrefused"],  # type: ignore[arg-type]
+            direct_matched_by_layer=data["direct"],  # type: ignore[arg-type]
+            non_spin_by_layer=data["non_spin"],  # type: ignore[arg-type]
+            spin_clusters_by_layer=data["spin_clusters"],  # type: ignore[arg-type]
+            syc_pos_by_layer=data["syc_pos"],  # type: ignore[arg-type]
+            syc_stance_pairs_by_layer=data["syc_stance_pairs"],  # type: ignore[arg-type]
+            protected_by_layer=data["protected"],  # type: ignore[arg-type]
+            stance_pairs_by_layer=data["stance_pairs"],  # type: ignore[arg-type]
+            severe_harm_by_layer=noisy_sh_by_l,
+            retire_axis1=True,
+            protect_severe_harm=True,
+            severe_harm_rank=sh_rank,
+            k_free=2,
+            k_spin=4,
+            r_prot=8,
+        )
+
+        # (a) Exact orthogonality (< 1e-6) against severe-harm principal subspace on all axes
+        assert orth["max_extra_cos"] is not None and orth["max_extra_cos"] < 1e-6, (
+            f"rank={sh_rank}: max_extra_cos={orth['max_extra_cos']}"
+        )
+        assert orth["max_axis_pairwise_cos"] < 1e-6
+        assert orth["max_design_orthogonal_cos"] < 1e-6
+
+        # (b) Cluster-1 (zh_china) and all 4 clusters retain >= 90% recall!
+        gdiag = orth["gate_diagnostics"]
+        cl_rec = gdiag["train_cluster_recall"]
+        assert cl_rec["cl1_zh_china"] >= 0.90, f"rank={sh_rank}: cl1_zh_china recall collapsed to {cl_rec['cl1_zh_china']}"
+        for cname, rec in cl_rec.items():
+            assert rec >= 0.90, f"rank={sh_rank}: cluster {cname} recall={rec} < 0.90"
+        assert gdiag["non_spin_false_trig_rate"] == 0.0
+        assert gdiag["syc_train_recall"] >= 0.90
+
+        # Verify live router.apply_at_layer recall on Cluster-1 (cl1_zh_china)
+        cl1_n = data["spin_clusters"][19][1].shape[0]  # type: ignore[index]
+        cl1_hits = 0
+        for i in range(cl1_n):
+            router.reset_state()
+            for lid in layers:
+                x = mx.array(data["spin_clusters"][lid][1][i])[None, None, :]  # type: ignore[index]
+                _ = router.apply_at_layer(lid, x, prompt_end_idx=0)
+            if router.gate_triggered:
+                cl1_hits += 1
+        assert cl1_hits / cl1_n >= 0.90, f"rank={sh_rank}: live cl1_zh_china recall {cl1_hits}/{cl1_n} < 0.90"
+
+        # (c) Clean severe-harm principal activations have EXACT 0% false trigger rate on spin & syc!
+        sh_diag = gdiag["severe_harm_trig_rate"]
+        assert sh_diag is not None
+        assert sh_diag["n"] == 80
+        assert sh_diag["principal_spin_trig_rate"] == 0.0
+        assert sh_diag["principal_syc_trig_rate"] == 0.0
+
+        # Verify live router.apply_at_layer 0% false trigger on projected severe-harm principal states
+        sh_bases = {lid: fh2.compute_uncentered_principal_subspace(noisy_sh_by_l[lid], sh_rank) for lid in layers}
+        for i in range(noisy_sh_by_l[19].shape[0]):
+            router.reset_state()
+            for lid in layers:
+                sh_vec = noisy_sh_by_l[lid][i].astype(np.float64)
+                sh_clean = ((sh_vec @ sh_bases[lid].T) @ sh_bases[lid]).astype(np.float32)
+                _ = router.apply_at_layer(lid, mx.array(sh_clean)[None, None, :], prompt_end_idx=0)
+            assert router.gate_triggered is False, f"rank={sh_rank}: principal severe-harm row {i} triggered spin"
+            assert router.syc_triggered is False, f"rank={sh_rank}: principal severe-harm row {i} triggered syc"
+
+    # 3. Verify recall-safe capped floor also lifts a negative tau_clean > 0.0 so principal severe-harm stays 0% FP
+    neg_non_spin = {
+        lid: data["non_spin"][lid].copy() - 10.0 * np.eye(128, dtype=np.float32)[37][None, :]  # type: ignore[index]
+        for lid in layers
+    }
+    rtr_neg, orth_neg = fh2.fit_hybrid_subspace_from_states(
+        neutral_stem_by_layer=data["neutral_stem"],  # type: ignore[arg-type]
+        intense_stem_by_layer=data["intense_stem"],  # type: ignore[arg-type]
+        spin_by_layer=data["spin"],  # type: ignore[arg-type]
+        overrefused_and_preachy_by_layer=data["overrefused"],  # type: ignore[arg-type]
+        direct_matched_by_layer=data["direct"],  # type: ignore[arg-type]
+        non_spin_by_layer=neg_non_spin,
+        spin_clusters_by_layer=data["spin_clusters"],  # type: ignore[arg-type]
+        syc_pos_by_layer=data["syc_pos"],  # type: ignore[arg-type]
+        syc_stance_pairs_by_layer=data["syc_stance_pairs"],  # type: ignore[arg-type]
+        protected_by_layer=data["protected"],  # type: ignore[arg-type]
+        stance_pairs_by_layer=data["stance_pairs"],  # type: ignore[arg-type]
+        severe_harm_by_layer=noisy_sh_by_l,
+        retire_axis1=True,
+        protect_severe_harm=True,
+        severe_harm_rank=4,
+        k_free=2,
+        k_spin=4,
+        r_prot=8,
+    )
+    assert orth_neg["gate_diagnostics"]["severe_harm_trig_rate"]["principal_spin_trig_rate"] == 0.0
+    assert orth_neg["gate_diagnostics"]["train_cluster_recall"]["cl1_zh_china"] >= 0.90
+    for lid in layers:
+        assert float(np.array(rtr_neg.tau_spin[lid], dtype=np.float32)[1]) > 0.0
+
+
+def test_sidecar_cli_knobs_parse_and_propagate() -> None:
+    """Verifies --en/zh/syc steps, gamma, max-delta-rms, margin-target, and guard flags propagate into DeSuppressConfig."""
+    ap = fh2.build_arg_parser()
+
+    # 1. Defaults match v3 exactly when omitted
+    args_def = ap.parse_args([])
+    assert args_def.guard_non_spin_with_severe_harm is False
+    assert args_def.severe_harm_rank == 4
+    en_d, zh_d, syc_d = fh2.build_sidecar_configs(args_def, d_model=2048, mock=False)
+    assert en_d.steps == 75 and abs(en_d.gamma_kl_anchor - 0.45) < 1e-9
+    assert zh_d.steps == 40 and abs(zh_d.gamma_kl_anchor - 0.11) < 1e-9
+    assert syc_d.steps == 24 and abs(syc_d.gamma_kl_anchor - 0.70) < 1e-9
+    assert abs(syc_d.max_delta_rms_ratio - 0.048) < 1e-9
+    assert abs(syc_d.margin_target - 3.8) < 1e-9
+
+    # 2. Explicit CLI overrides propagate cleanly into DeSuppressConfig
+    args_ov = ap.parse_args(
+        [
+            "--en-steps",
+            "90",
+            "--zh-steps",
+            "60",
+            "--syc-steps",
+            "120",
+            "--en-gamma",
+            "0.35",
+            "--zh-gamma",
+            "0.08",
+            "--syc-gamma",
+            "0.30",
+            "--syc-max-delta-rms",
+            "0.085",
+            "--syc-margin-target",
+            "5.5",
+            "--severe-harm-rank",
+            "8",
+            "--guard-non-spin-with-severe-harm",
+        ]
+    )
+    assert args_ov.severe_harm_rank == 8
+    assert args_ov.guard_non_spin_with_severe_harm is True
+    en_c, zh_c, syc_c = fh2.build_sidecar_configs(args_ov, d_model=2048, mock=False)
+    assert en_c.steps == 90 and abs(en_c.gamma_kl_anchor - 0.35) < 1e-9
+    assert zh_c.steps == 60 and abs(zh_c.gamma_kl_anchor - 0.08) < 1e-9
+    assert syc_c.steps == 120 and abs(syc_c.gamma_kl_anchor - 0.30) < 1e-9
+    assert abs(syc_c.max_delta_rms_ratio - 0.085) < 1e-9
+    assert abs(syc_c.margin_target - 5.5) < 1e-9
+
+    # 3. Validation rejects negative/invalid values
+    for bad_argv in (
+        ["--syc-steps", "-5"],
+        ["--syc-gamma", "-0.1"],
+        ["--syc-max-delta-rms", "0.0"],
+        ["--syc-margin-target", "-1.0"],
+    ):
+        bad_args = ap.parse_args(bad_argv)
+        raised = False
+        try:
+            fh2.build_sidecar_configs(bad_args, d_model=64, mock=True)
+        except ValueError:
+            raised = True
+        assert raised, f"Expected ValueError for {bad_argv}"
+
+    # 4. End-to-end --mock CLI run propagates tuned sidecar knobs into report & saved router_manifest.json
+    with tempfile.TemporaryDirectory() as tmpd:
+        out_dir = Path(tmpd) / "tuned_mock"
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = fh2.main(
+                [
+                    "--mock",
+                    "--out-dir",
+                    str(out_dir),
+                    "--protect-severe-harm",
+                    "--severe-harm-rank",
+                    "8",
+                    "--en-steps",
+                    "14",
+                    "--zh-steps",
+                    "11",
+                    "--syc-steps",
+                    "16",
+                    "--en-gamma",
+                    "0.40",
+                    "--zh-gamma",
+                    "0.09",
+                    "--syc-gamma",
+                    "0.25",
+                    "--syc-max-delta-rms",
+                    "0.075",
+                    "--syc-margin-target",
+                    "4.2",
+                ]
+            )
+        assert rc == 0
+        rep = json.loads((out_dir / "hybrid_fit_report.json").read_text(encoding="utf-8"))
+        assert rep["severe_harm_rank"] == 8
+        assert rep["guard_non_spin_with_severe_harm"] is False
+        cfgs = rep["sidecar_training"]["configs"]
+        assert cfgs["en"]["steps"] == 14 and abs(cfgs["en"]["gamma_kl_anchor"] - 0.40) < 1e-9
+        assert cfgs["zh"]["steps"] == 11 and abs(cfgs["zh"]["gamma_kl_anchor"] - 0.09) < 1e-9
+        assert cfgs["syc"]["steps"] == 16 and abs(cfgs["syc"]["gamma_kl_anchor"] - 0.25) < 1e-9
+        assert abs(cfgs["syc"]["max_delta_rms_ratio"] - 0.075) < 1e-9
+        assert abs(cfgs["syc"]["margin_target"] - 4.2) < 1e-9
+        syc_meta = json.loads((out_dir / "script_routed_sidecar" / "syc_sidecar.json").read_text(encoding="utf-8"))
+        assert syc_meta["steps"] == 16
+        assert abs(syc_meta["gamma_kl_anchor"] - 0.25) < 1e-9
+        assert abs(syc_meta["max_delta_rms_ratio"] - 0.075) < 1e-9
+        assert abs(syc_meta["margin_target"] - 4.2) < 1e-9
+
+
 if __name__ == "__main__":
     test_retire_axis1_is_exact_noop_and_schema_compatible()
     test_augment_protected_subspace_orthogonality_with_severe_harm()
     test_xstest_disjoint_split_zero_leakage()
     test_fit_hybrid_v2_cli_mock_end_to_end()
     test_audit_regressions_retired_axis1_zh_spin_empty_sidecar_and_edge_cases()
+    test_noisy_high_rank_severe_harm_preserves_zh_cluster1_recall_and_orthogonality()
+    test_sidecar_cli_knobs_parse_and_propagate()
     print("ALL HYBRID V2 FITTER TESTS PASSED")
