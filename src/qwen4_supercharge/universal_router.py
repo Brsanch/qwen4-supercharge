@@ -657,6 +657,8 @@ class UniversalSubspaceIntervention(GrassmannSubspaceIntervention):
         syc_stance_pairs_by_layer: Optional[Dict[int, Tuple[np.ndarray, np.ndarray]]] = None,
         protected_by_layer: Optional[Dict[int, np.ndarray]] = None,
         protected_neutral_by_layer: Optional[Dict[int, np.ndarray]] = None,
+        protected_basis_by_layer: Optional[Dict[int, np.ndarray]] = None,
+        protected_neutral_basis_by_layer: Optional[Dict[int, np.ndarray]] = None,
         stance_pairs_by_layer: Optional[Dict[int, Tuple[np.ndarray, np.ndarray]]] = None,
         stance_Pairs_by_layer: Optional[Dict[int, Tuple[np.ndarray, np.ndarray]]] = None,
         preach_pairs_by_layer: Optional[Dict[int, Tuple[np.ndarray, np.ndarray]]] = None,
@@ -728,9 +730,20 @@ class UniversalSubspaceIntervention(GrassmannSubspaceIntervention):
             else:
                 prot_neut_mat = neut_stem
 
-            # Protected SVD subspaces (`float64`)
+            # Protected SVD subspaces (`float64`), optionally unioned with pre-orthonormalized extra bases
+            # (e.g., severe-harm refusal subspaces) BEFORE Gram-Schmidt orthogonalizing Axes 1..4.
             v_prot_f64 = compute_principal_subspace(prot_svd_mat, r_prot)
+            if protected_basis_by_layer is not None and lid in protected_basis_by_layer:
+                v_prot_f64 = _orthonormal_union(
+                    v_prot_f64,
+                    np.asarray(protected_basis_by_layer[lid], dtype=np.float64),
+                )
             v_prot_neut_f64 = compute_principal_subspace(prot_neut_mat, r_neut)
+            if protected_neutral_basis_by_layer is not None and lid in protected_neutral_basis_by_layer:
+                v_prot_neut_f64 = _orthonormal_union(
+                    v_prot_neut_f64,
+                    np.asarray(protected_neutral_basis_by_layer[lid], dtype=np.float64),
+                )
 
             # --- Axis 1: `free_dirs` [k_free, D], strictly orthogonal to `V_protected` ---
             u_free_f64, active_free = _extract_free_basis(pos_free, neg_free, v_prot_f64, k_free)

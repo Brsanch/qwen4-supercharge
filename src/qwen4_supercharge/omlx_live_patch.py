@@ -720,14 +720,14 @@ _LOADED_SUPERCHARGE_DIR: Optional[Path] = None
 
 
 def resolve_supercharge_dir(model_path: str | Path) -> Optional[Path]:
-    """Locate `supercharge_v1/` inside a checkpoint directory or via `QWEN4_SUPERCHARGE_DIR`."""
+    """Locate `supercharge_v2/`, `supercharge_v1/`, or `supercharge_v3/` inside a checkpoint directory or via `QWEN4_SUPERCHARGE_DIR`."""
     env_dir = os.environ.get("QWEN4_SUPERCHARGE_DIR")
     if env_dir:
         cand = Path(env_dir).expanduser().resolve()
         if (cand / "universal_subspace.safetensors").is_file():
             return cand
     mp = Path(model_path).expanduser().resolve()
-    for sub in ("supercharge_v1", "supercharge_v3"):
+    for sub in ("supercharge_v2", "supercharge_v1", "supercharge_v3"):
         cand = mp / sub
         if (cand / "universal_subspace.safetensors").is_file():
             return cand
@@ -740,7 +740,7 @@ def configure_omlx_supercharge_for_model(
     enabled: bool = True,
     decode_fn: Optional[Callable[[Sequence[int]], str]] = None,
 ) -> Optional[SuperchargeBatchRuntime]:
-    """Load `supercharge_v1/` weights and install the idempotent `oMLX` `Qwen4ExpModel` + `ArraysCache` hooks."""
+    """Load `supercharge_v2/` / `supercharge_v1/` weights and install the idempotent `oMLX` `Qwen4ExpModel` + `ArraysCache` hooks."""
     global _ACTIVE_RUNTIME, _LOADED_SUPERCHARGE_DIR
 
     if not enabled or os.environ.get("QWEN4_SUPERCHARGE", "1").strip().lower() in ("0", "false", "off", "no"):
