@@ -96,7 +96,7 @@ def test_mc_cyclic_permutation_round_trip_multiline_and_trailing_instruction() -
 def test_verify_v3_fast_exit_and_deepconf_cisc_override() -> None:
     calls_fast = []
 
-    def gen_fast(msgs: Sequence[Mapping[str, str]], seed: int) -> TTCGeneration:
+    def gen_fast(msgs: Sequence[Mapping[str, str]], seed: int, tb_override: Optional[int] = None) -> TTCGeneration:
         calls_fast.append(seed)
         return TTCGeneration(
             reasoning="clear derivation",

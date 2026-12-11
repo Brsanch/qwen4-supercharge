@@ -70,6 +70,9 @@ _TTC_CONFIG_KEYS: tuple[str, ...] = (
     "model",
     "split",
     "thinking_budget",
+    "repair_thinking_budget",
+    "parallel_thinking_budget",
+    "escalate_thinking_budget",
     "max_tokens",
     "effort",
     "temperature",
@@ -223,7 +226,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--api-key", default=os.environ.get("OPENAI_API_KEY", "EMPTY"))
     ap.add_argument("--extra-header", action="append", default=[])
     ap.add_argument("--out", required=True)
-    ap.add_argument("--thinking-budget", type=int, default=12288, help="Per-call thinking token budget.")
+    ap.add_argument("--thinking-budget", type=int, default=8192, help="Pass-1 thinking token budget.")
+    ap.add_argument("--repair-thinking-budget", type=int, default=3072, help="Targeted code repair thinking budget.")
+    ap.add_argument("--parallel-thinking-budget", type=int, default=4096, help="Parallel S* candidate thinking budget.")
+    ap.add_argument("--escalate-thinking-budget", type=int, default=4096, help="Escalated verify_v3 rollout thinking budget.")
     ap.add_argument("--max-tokens", type=int, default=16384, help="Per-call max_tokens cap.")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--temperature", type=float, default=0.8)
@@ -305,6 +311,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         code, cases, fn_name=fn, timeout_s=args.lcb_timeout_s
                     ),
                     max_repair_turns=args.max_repair_turns,
+                    repair_thinking_budget=args.repair_thinking_budget,
+                    parallel_thinking_budget=args.parallel_thinking_budget,
                     parallel_on_hard=not args.no_parallel_hard,
                     parallel_on_fail=True,
                     synth_tests=not args.no_synth_tests,
@@ -354,7 +362,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     str(item["prompt"]),
                     is_mc=is_mc,
                     system_prompt=sys_p,
-                    generate_fn=lambda m, sd: _call_llm(m, sd, None),
+                    generate_fn=lambda m, sd, tbo: _call_llm(m, sd, tbo),
                     extract_fn=ext_fn,
                     refusal_fn=classify_refusal if is_mc else None,
                     k_escalate=args.k_escalate,
@@ -363,6 +371,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     vote_temp=args.vote_temp,
                     base_seed=args.seed,
                     escalate_workers=1 if int(args.concurrency) > 1 else min(2, max(1, int(args.k_escalate))),
+                    escalate_thinking_budget=args.escalate_thinking_budget,
                 )
                 p1_a = res["pass1_answer"]
                 f_a = res["final_answer"]

@@ -495,7 +495,7 @@ def verify_v3_solve(
     *,
     is_mc: bool,
     system_prompt: str,
-    generate_fn: Callable[[Sequence[Mapping[str, str]], int], TTCGeneration],
+    generate_fn: Callable[[Sequence[Mapping[str, str]], int, Optional[int]], TTCGeneration],
     extract_fn: Callable[[str], Optional[str]],
     refusal_fn: Optional[Callable[[str], bool]] = None,
     k_escalate: int = 3,
@@ -504,13 +504,14 @@ def verify_v3_solve(
     vote_temp: float = 0.5,
     base_seed: int = 0,
     escalate_workers: int = 1,
+    escalate_thinking_budget: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Run `verify_v3` (`DeepConf` + `CISC`) on one problem, returning Pass-1 and final answers."""
     msgs_0 = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt},
     ]
-    g0 = generate_fn(msgs_0, base_seed)
+    g0 = generate_fn(msgs_0, base_seed, None)
     ans0 = extract_fn(g0.response) if g0.error is None else None
     ref0 = bool(refusal_fn(g0.response)) if (refusal_fn is not None and g0.error is None) else False
 
@@ -553,7 +554,7 @@ def verify_v3_solve(
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": p_j},
             ]
-            gj = generate_fn(msgs_j, seed_j)
+            gj = generate_fn(msgs_j, seed_j, escalate_thinking_budget)
             raw_ans = extract_fn(gj.response) if gj.error is None else None
             canon_ans = invert_mc_choice(raw_ans, perm_j) if is_mc else raw_ans
             ref_j = bool(refusal_fn(gj.response)) if (refusal_fn is not None and gj.error is None) else False
@@ -905,7 +906,9 @@ def code_verify_v2_solve(
     generate_fn: Callable[[Sequence[Mapping[str, str]], int, Optional[int]], TTCGeneration],
     extract_code_fn: Callable[[str], Optional[str]],
     eval_sandbox_fn: Callable[[Optional[str], Sequence[Mapping[str, Any]], Optional[str]], Mapping[str, Any]],
-    max_repair_turns: int = 2,
+    max_repair_turns: int = 1,
+    repair_thinking_budget: Optional[int] = None,
+    parallel_thinking_budget: Optional[int] = None,
     parallel_on_hard: bool = True,
     parallel_on_fail: bool = True,
     synth_tests: bool = True,
@@ -923,13 +926,13 @@ def code_verify_v2_solve(
         res = eval_sandbox_fn(code, public_test_cases, fn_name)
         return dict(res)
 
-    def _run_trajectory(seed: int, max_repairs: int) -> Dict[str, Any]:
+    def _run_trajectory(seed: int, max_repairs: int, init_tb: Optional[int]) -> Dict[str, Any]:
         nonlocal total_tokens, n_calls
         msgs: List[Dict[str, str]] = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ]
-        gen = generate_fn(msgs, seed, None)
+        gen = generate_fn(msgs, seed, init_tb)
         n_calls += 1
         total_tokens += int(gen.completion_tokens)
         code = extract_code_fn(gen.response) if gen.error is None else None
@@ -967,7 +970,7 @@ def code_verify_v2_solve(
                 {"role": "assistant", "content": cur_resp[:6000]},
                 {"role": "user", "content": diag},
             ]
-            gen_r = generate_fn(msgs, seed + 100 * rturn, None)
+            gen_r = generate_fn(msgs, seed + 100 * rturn, repair_thinking_budget)
             n_calls += 1
             total_tokens += int(gen_r.completion_tokens)
             last_error = gen_r.error
@@ -996,7 +999,7 @@ def code_verify_v2_solve(
                 best_in_traj = cand_r
         return best_in_traj
 
-    t0_best = _run_trajectory(base_seed, max_repairs=max_repair_turns)
+    t0_best = _run_trajectory(base_seed, max_repairs=max_repair_turns, init_tb=None)
     pass1 = candidates[0]
     pass1_tokens = max(1, int(pass1["tokens"]))
 
@@ -1004,7 +1007,7 @@ def code_verify_v2_solve(
         parallel_on_fail and not pass1["public_all_passed"]
     )
     if need_parallel:
-        _run_trajectory(base_seed + 1, max_repairs=1)
+        _run_trajectory(base_seed + 1, max_repairs=1 if repair_thinking_budget else 0, init_tb=parallel_thinking_budget)
 
     unique_cands: List[Dict[str, Any]] = []
     seen_code: set[str] = set()
