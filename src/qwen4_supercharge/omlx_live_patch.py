@@ -16,12 +16,14 @@ import copy
 import logging
 import math
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import mlx.core as mx
 
+from .delta_lora import attach_delta_lora, detach_delta_lora
 from .engine import THINK_CLOSE_ID, THINK_OPEN_ID
 from .universal_router import (
     ScriptRoutedSidecar,
@@ -366,6 +368,7 @@ class SuperchargeBatchRuntime:
         zh_sidecar_fade_steps: int = 16,
         en_sidecar_full_steps: int = 16,
         en_sidecar_fade_steps: int = 32,
+        delta_lora_path: Optional[Path] = None,
     ) -> None:
         self.base_router = base_router
         self.routed_sidecar = routed_sidecar
@@ -376,6 +379,37 @@ class SuperchargeBatchRuntime:
         self.zh_sidecar_fade_steps = int(zh_sidecar_fade_steps)
         self.en_sidecar_full_steps = int(en_sidecar_full_steps)
         self.en_sidecar_fade_steps = int(en_sidecar_fade_steps)
+        self._delta_lora_lock = threading.Lock()
+        self.delta_lora_path: Optional[Path] = None
+        self._delta_lora_resolved: Optional[str] = None
+        self.set_delta_lora_path(delta_lora_path)
+
+    def set_delta_lora_path(self, delta_lora_path: Optional[Path]) -> None:
+        """Update and pre-resolve the optional BF16 delta LoRA overlay path."""
+        with self._delta_lora_lock:
+            self.delta_lora_path = delta_lora_path
+            self._delta_lora_resolved = (
+                str(delta_lora_path.expanduser().resolve())
+                if delta_lora_path is not None
+                else None
+            )
+
+    def sync_delta_lora(self, model: Any) -> None:
+        """Ensure optional BF16 `delta_lora.safetensors` overlay is attached iff active.
+
+        Fast path performs only an in-memory string equality check (zero filesystem syscalls).
+        """
+        desired = self._delta_lora_resolved if self.is_active() else None
+        if desired == getattr(model, "_qwen4_delta_lora_path", None):
+            return
+        with self._delta_lora_lock:
+            desired = self._delta_lora_resolved if self.is_active() else None
+            if desired == getattr(model, "_qwen4_delta_lora_path", None):
+                return
+            if desired is None:
+                detach_delta_lora(model)
+            elif Path(desired).is_file():
+                attach_delta_lora(model, desired)
 
     def sidecar_step_weight(self, route_lang: str, answer_step: int) -> float:
         """Cosine-taper post-mixer sidecar strength after the opening answer-commitment window."""
@@ -754,6 +788,13 @@ def configure_omlx_supercharge_for_model(
             _ACTIVE_RUNTIME.enabled = False
         return None
 
+    dl_env = os.environ.get("QWEN4_DELTA_LORA", "").strip()
+    if dl_env.lower() in ("0", "false", "off", "none"):
+        delta_lora_path: Optional[Path] = None
+    else:
+        dl_cand = Path(dl_env).expanduser().resolve() if dl_env else (sc_dir / "delta_lora.safetensors")
+        delta_lora_path = dl_cand if dl_cand.is_file() else None
+
     if _ACTIVE_RUNTIME is None or _LOADED_SUPERCHARGE_DIR != sc_dir:
         base_router = UniversalSubspaceIntervention.load(sc_dir / "universal_subspace.safetensors")
         routed_sc = ScriptRoutedSidecar.load_dir(sc_dir / "script_routed_sidecar")
@@ -770,11 +811,19 @@ def configure_omlx_supercharge_for_model(
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Supercharge tokenizer fallback failed (%s); using default EN routing", exc)
                 decode_fn = None
-        _ACTIVE_RUNTIME = SuperchargeBatchRuntime(base_router, routed_sc, decode_fn=decode_fn)
+        _ACTIVE_RUNTIME = SuperchargeBatchRuntime(
+            base_router,
+            routed_sc,
+            decode_fn=decode_fn,
+            delta_lora_path=delta_lora_path,
+        )
         _LOADED_SUPERCHARGE_DIR = sc_dir
         logger.info("Loaded Qwen4 Supercharge v1.0 adapter bundle from %s", sc_dir)
+        if delta_lora_path is not None:
+            logger.info("Configured Qwen4 Supercharge BF16 delta LoRA overlay: %s", delta_lora_path)
     else:
         _ACTIVE_RUNTIME.enabled = True
+        _ACTIVE_RUNTIME.set_delta_lora_path(delta_lora_path)
 
     _install_omlx_class_hooks()
     return _ACTIVE_RUNTIME
@@ -958,6 +1007,8 @@ def _install_omlx_class_hooks() -> None:
             ) -> mx.array:
                 del kwargs
                 rt = _ACTIVE_RUNTIME
+                if rt is not None:
+                    rt.sync_delta_lora(self)
                 if cache is not None and any(
                     getattr(c, "_speculation", None) is not None for c in cache
                 ):
