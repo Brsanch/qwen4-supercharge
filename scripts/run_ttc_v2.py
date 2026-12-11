@@ -377,6 +377,20 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f_a = res["final_answer"]
                 p1_norm = str(p1_a).strip().upper() if (is_mc and p1_a is not None) else (_normalize_aime_gold(p1_a) if p1_a is not None else None)
                 f_norm = str(f_a).strip().upper() if (is_mc and f_a is not None) else (_normalize_aime_gold(f_a) if f_a is not None else None)
+                compact_cands = [
+                    {
+                        "answer": (
+                            str(c["answer"]).strip().upper()
+                            if (is_mc and c.get("answer") is not None)
+                            else (_normalize_aime_gold(c["answer"]) if c.get("answer") is not None else None)
+                        ),
+                        "tail_conf": c.get("tail_conf"),
+                        "lowest_group_conf": c.get("lowest_group_conf"),
+                        "loop_detected": bool(c.get("loop_detected", False)),
+                        "tokens": int(c.get("tokens", 0)),
+                    }
+                    for c in (res.get("candidates") or [])
+                ]
                 rec = {
                     "id": item["id"],
                     "suite": suite,
@@ -385,6 +399,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "final_answer": f_norm,
                     "pass1_correct": (p1_norm is not None and p1_norm == gold),
                     "ttc_correct": (f_norm is not None and f_norm == gold),
+                    "candidates": compact_cands,
                     **{k: res[k] for k in (
                         "pass1_refused", "final_refused", "pass1_tokens", "pass1_think_chars",
                         "pass1_tail_conf", "pass1_lowest_group_conf", "pass1_loop_detected",

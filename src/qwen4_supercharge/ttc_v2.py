@@ -602,6 +602,7 @@ def verify_v3_solve(
         "token_mult": round(tot_tokens / float(p1_tokens), 3),
         "agreement": agg["agreement"],
         "vote_weights": agg["vote_weights"],
+        "candidates": candidates,
         "errors": sum(1 for c in candidates if c.get("error")),
     }
 

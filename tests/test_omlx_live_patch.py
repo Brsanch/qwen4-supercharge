@@ -462,9 +462,11 @@ def test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp() -> N
         SimpleNamespace(thinking=SimpleNamespace(type="disabled", budget_tokens=None), max_tokens=4000), 2048
     ) is None
 
-    # 2. `reasoning_effort="low"` maps to 768 when max_tokens=4000 (leaving 3,232 answer tokens)
-    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort="low", max_tokens=4000), 2048) == 768
-    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning={"effort": "high"}, max_tokens=8192), 2048) == 3072
+    # 2. Effort mappings (`low=2048`, `medium=4096`, `high=12288`, `xhigh=16384`) when max_tokens allows headroom
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort="low", max_tokens=4000), 2048) == 2048
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort="medium", max_tokens=8192), 2048) == 4096
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning={"effort": "high"}, max_tokens=16384), 2048) == 12288
+    assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning={"effort": "xhigh"}, max_tokens=20480), 2048) == 16384
 
     # 3. Default model fallback (`2048`) clamps cleanly below small `max_tokens` (including tiny `max_tokens <= 16`)
     assert resolve_supercharged_thinking_budget(SimpleNamespace(max_tokens=450), 2048) == 300
@@ -473,7 +475,7 @@ def test_resolve_supercharged_thinking_budget_effort_and_max_tokens_clamp() -> N
     assert resolve_supercharged_thinking_budget(SimpleNamespace(reasoning_effort=0, max_tokens=4000), 2048) is None
     assert resolve_supercharged_thinking_budget(
         SimpleNamespace(output_config=SimpleNamespace(effort="low"), max_tokens=4000), 2048
-    ) == 768
+    ) == 2048
     # Explicit per-request `thinking_budget` is respected and still clamped if `max_tokens` is smaller
     assert resolve_supercharged_thinking_budget(SimpleNamespace(thinking_budget=1024, max_tokens=4000), 2048) == 1024
     assert resolve_supercharged_thinking_budget(SimpleNamespace(thinking_budget=1024, max_tokens=600), 2048) == 400

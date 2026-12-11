@@ -123,6 +123,8 @@ def test_verify_v3_fast_exit_and_deepconf_cisc_override() -> None:
     )
     assert not r_fast["escalated"]
     assert r_fast["n_calls"] == 1
+    assert len(r_fast["candidates"]) == 1
+    assert r_fast["candidates"][0]["answer"] == "C"
     assert r_fast["final_answer"] == "C"
 
     agg = aggregate_deepconf_cisc(

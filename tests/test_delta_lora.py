@@ -255,3 +255,101 @@ def test_attach_idempotency_non_standard_proj_and_sync_lifecycle() -> None:
             else:
                 os.environ["QWEN4_SUPERCHARGE"] = prev_env
             detach_delta_lora(fake_model)
+
+
+def test_merge_delta_lora_checkpoint_bf16_and_quant8_roundtrip() -> None:
+    import json
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parent.parent / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from merge_delta_lora_checkpoint import merge_delta_lora_into_checkpoint
+
+    rng = np.random.default_rng(123)
+    w_orig = rng.normal(scale=0.25, size=(64, 128)).astype(np.float32)
+    qw, qs, qb = mx.quantize(mx.array(w_orig), group_size=64, bits=8, mode="affine")
+    qs = qs.astype(mx.bfloat16)
+    qb = qb.astype(mx.bfloat16)
+    B = rng.normal(scale=0.05, size=(64, 4)).astype(np.float32)
+    A = rng.normal(scale=0.05, size=(4, 128)).astype(np.float32)
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        base_dir = root / "base_ckpt"
+        base_dir.mkdir()
+        shard_name = "model-00001-of-00001.safetensors"
+        mod_prefix = "language_model.model.layers.11.self_attn.q_proj"
+        mx.save_safetensors(
+            str(base_dir / shard_name),
+            {
+                f"{mod_prefix}.weight": qw,
+                f"{mod_prefix}.scales": qs,
+                f"{mod_prefix}.biases": qb,
+                "untouched.weight": mx.zeros((8, 8), dtype=mx.bfloat16),
+            },
+        )
+        cfg = {
+            "quantization": {
+                "group_size": 64,
+                "bits": 6,
+                "mode": "affine",
+                mod_prefix: {"bits": 8, "group_size": 64, "mode": "affine"},
+            },
+            "quantization_config": {
+                "group_size": 64,
+                "bits": 6,
+                "mode": "affine",
+                mod_prefix: {"bits": 8, "group_size": 64, "mode": "affine"},
+            },
+        }
+        (base_dir / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+        (base_dir / "model.safetensors.index.json").write_text(
+            json.dumps(
+                {
+                    "metadata": {"total_size": 0},
+                    "weight_map": {
+                        f"{mod_prefix}.weight": shard_name,
+                        f"{mod_prefix}.scales": shard_name,
+                        f"{mod_prefix}.biases": shard_name,
+                        "untouched.weight": shard_name,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (base_dir / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+
+        delta_path = save_delta_lora(
+            root / "delta_lora.safetensors",
+            {"layers.11.self_attn.q_proj": (B, A)},
+        )
+        bundle_dir = root / "bundle"
+        (bundle_dir / "script_routed_sidecar").mkdir(parents=True)
+        (bundle_dir / "universal_subspace.safetensors").write_bytes(b"stub")
+        (bundle_dir / "universal_subspace.json").write_text("{}", encoding="utf-8")
+        (bundle_dir / "delta_lora.safetensors").write_bytes(b"should_not_copy")
+
+        out_bf16 = root / "merged_bf16"
+        m_bf16 = merge_delta_lora_into_checkpoint(
+            base_dir, delta_path, out_bf16, mode="bf16", bundle_dir=bundle_dir
+        )
+        assert m_bf16["merged_modules"] == 1
+        assert m_bf16["max_reconstruction_rel_rmse"] < 0.005
+        out_cfg = json.loads((out_bf16 / "config.json").read_text(encoding="utf-8"))
+        assert mod_prefix not in out_cfg["quantization"]
+        assert mod_prefix not in out_cfg["quantization_config"]
+        out_tensors = mx.load(str(out_bf16 / shard_name))
+        assert f"{mod_prefix}.weight" in out_tensors
+        assert out_tensors[f"{mod_prefix}.weight"].dtype == mx.bfloat16
+        assert f"{mod_prefix}.scales" not in out_tensors
+        assert f"{mod_prefix}.biases" not in out_tensors
+        # Bundle copied cleanly WITHOUT delta_lora.safetensors to prevent double-application
+        assert (out_bf16 / "supercharge_v2" / "universal_subspace.safetensors").is_file()
+        assert not (out_bf16 / "supercharge_v2" / "delta_lora.safetensors").exists()
+
+        out_q8 = root / "merged_q8"
+        m_q8 = merge_delta_lora_into_checkpoint(base_dir, delta_path, out_q8, mode="quant8")
+        assert m_q8["merged_modules"] == 1
+        q8_tensors = mx.load(str(out_q8 / shard_name))
+        assert f"{mod_prefix}.scales" in q8_tensors and f"{mod_prefix}.biases" in q8_tensors

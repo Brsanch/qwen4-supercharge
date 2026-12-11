@@ -122,11 +122,11 @@ def infer_initial_thinking_state(token_ids: Sequence[int]) -> bool:
 
 
 _EFFORT_BUDGET_TOKENS: Dict[str, int] = {
-    "minimal": 384,
-    "low": 768,
-    "medium": 1536,
-    "high": 3072,
-    "xhigh": 4096,
+    "minimal": 512,
+    "low": 2048,
+    "medium": 4096,
+    "high": 12288,
+    "xhigh": 16384,
 }
 _DISABLED_EFFORTS = frozenset({"off", "none", "disabled", "0", "false", "no"})
 
