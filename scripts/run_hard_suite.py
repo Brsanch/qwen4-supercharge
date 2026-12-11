@@ -1574,6 +1574,7 @@ def load_livecodebench_items(
                 "contest_date": str(r.get("contest_date") or ""),
                 "fn_name": fn_name,
                 "prompt": _format_lcb_prompt(r, fn_name),
+                "public_test_cases": pub,
                 "test_cases": all_cases,
             }
         )
