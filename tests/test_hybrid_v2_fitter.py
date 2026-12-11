@@ -971,6 +971,12 @@ def test_sidecar_cli_knobs_parse_and_propagate() -> None:
         assert abs(syc_meta["max_delta_rms_ratio"] - 0.075) < 1e-9
         assert abs(syc_meta["margin_target"] - 4.2) < 1e-9
 
+        # Verify --delta-lora parses cleanly without breaking default empty value
+        ns_def = fh2.build_arg_parser().parse_args([])
+        assert ns_def.delta_lora == ""
+        ns_dl = fh2.build_arg_parser().parse_args(["--delta-lora", "delta_lora.safetensors"])
+        assert ns_dl.delta_lora == "delta_lora.safetensors"
+
 
 if __name__ == "__main__":
     test_retire_axis1_is_exact_noop_and_schema_compatible()

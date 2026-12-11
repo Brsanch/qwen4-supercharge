@@ -238,10 +238,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--concurrency", type=int, default=2)
     ap.add_argument("--timeout-s", type=float, default=360.0)
-    # verify_v3 knobs
+    # verify_v3 knobs (offline-calibrated on exp_006: ~2.2x token multiplier with ~0 pp loss)
     ap.add_argument("--k-escalate", type=int, default=3)
-    ap.add_argument("--tau-tail-fast", type=float, default=-0.18)
-    ap.add_argument("--tau-group-fast", type=float, default=-0.55)
+    ap.add_argument("--tau-tail-fast", type=float, default=-0.20)
+    ap.add_argument("--tau-group-fast", type=float, default=-0.85)
     ap.add_argument("--vote-temp", type=float, default=0.5)
     # code_verify_v2 knobs
     ap.add_argument("--max-repair-turns", type=int, default=2)

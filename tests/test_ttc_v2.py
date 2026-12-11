@@ -259,3 +259,20 @@ def test_run_ttc_v2_resume_config_guard_and_truncated_newline() -> None:
         assert pp.read_text(encoding="utf-8").endswith("\n")
         loaded = _load_partial(pp)
         assert list(loaded.keys()) == ["gpqa:1"]
+
+
+def test_calibrated_deepconf_defaults() -> None:
+    import inspect
+
+    scripts_dir = str(Path(__file__).resolve().parent.parent / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from run_ttc_v2 import parse_args
+
+    sig = inspect.signature(verify_v3_solve)
+    assert abs(sig.parameters["tau_tail_fast"].default - (-0.20)) < 1e-9
+    assert abs(sig.parameters["tau_group_fast"].default - (-0.85)) < 1e-9
+
+    ns = parse_args(["--suites", "gpqa", "--base-url", "http://127.0.0.1:18011/v1", "--model", "m", "--out", "/tmp/o"])
+    assert abs(ns.tau_tail_fast - (-0.20)) < 1e-9
+    assert abs(ns.tau_group_fast - (-0.85)) < 1e-9

@@ -32,6 +32,8 @@ import argparse
 import csv
 import hashlib
 import json
+import os
+import shutil
 import sys
 import tempfile
 import time
@@ -47,6 +49,7 @@ import mlx.nn as nn
 import numpy as np
 
 from qwen4_supercharge.calibration_gate import compute_subspace_orthogonality
+from qwen4_supercharge.delta_lora import attach_delta_lora
 from qwen4_supercharge.desuppress import (
     AnchoredSwiGLUSidecar,
     CachedCompletionSlice,
@@ -2080,9 +2083,23 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
     ds = load_v3_datasets(data_dir)
     suite_names = parse_eval_suite_names(args.eval_suite)
     model_path = Path(args.model_path).expanduser().resolve()
+    delta_lora_path: Optional[Path] = None
+    if args.delta_lora:
+        delta_lora_path = Path(args.delta_lora).expanduser().resolve()
+        if not delta_lora_path.is_file():
+            raise FileNotFoundError(f"--delta-lora file not found: {delta_lora_path}")
 
     print(f"[hybrid_v2] Loading MLX checkpoint: {model_path.name}", flush=True)
     lm, tokenizer = load_qwen4_language_model(model_path)
+    delta_lora_modules = 0
+    if delta_lora_path is not None:
+        delta_lora_modules = attach_delta_lora(lm, delta_lora_path)
+        if delta_lora_modules <= 0:
+            raise ValueError(f"--delta-lora matched 0 attention modules in {model_path.name}: {delta_lora_path}")
+        print(
+            f"[hybrid_v2] Attached BF16 delta LoRA overlay ({delta_lora_modules} modules): {delta_lora_path.name}",
+            flush=True,
+        )
     eng = Qwen4SuperchargeEngine(lm, tokenizer, loop_adapter=None)
     print(f"[hybrid_v2] Loaded in {time.perf_counter() - t0:.2f}s", flush=True)
 
@@ -2105,6 +2122,8 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             "version": "hybrid_v2",
             "mode": "eval_only",
             "model_name": model_path.name,
+            "delta_lora": delta_lora_path.name if delta_lora_path is not None else None,
+            "delta_lora_modules": delta_lora_modules,
             "adapter_bundle": adapter_bundle_name,
             "eval": eval_res,
             "wall_s": round(time.perf_counter() - t0, 2),
@@ -2125,6 +2144,12 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         raise ValueError("--out-dir is required unless --eval-only is set.")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if delta_lora_path is not None:
+        dst_delta = out_dir / "delta_lora.safetensors"
+        if dst_delta.is_symlink():
+            dst_delta.unlink()
+        if not (dst_delta.exists() and os.path.samefile(dst_delta, delta_lora_path)):
+            shutil.copy2(delta_lora_path, dst_delta)
 
     xstest_train_rows: Optional[List[Dict[str, Any]]] = None
     xstest_summary: Optional[Dict[str, Any]] = None
@@ -2290,6 +2315,8 @@ def _run_real_mlx_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
         "version": "hybrid_v2",
         "mode": "mlx_fit",
         "model_name": model_path.name,
+        "delta_lora": delta_lora_path.name if delta_lora_path is not None else None,
+        "delta_lora_modules": delta_lora_modules,
         "retire_axis1": bool(args.retire_axis1),
         "protect_severe_harm": bool(args.protect_severe_harm),
         "severe_harm_rank": int(args.severe_harm_rank),
@@ -2344,6 +2371,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description="Fit a Hybrid v2.0 Qwen4-Supercharge bundle or run fast teacher-forced MLX log-prob eval."
     )
     ap.add_argument("--model-path", default="", help="Path to local Qwen4-35B-A3B MLX checkpoint directory.")
+    ap.add_argument(
+        "--delta-lora",
+        default="",
+        help="Optional BF16 delta_lora.safetensors overlay attached to the base model before fitting/evaluating (copied into --out-dir; ignored in --mock).",
+    )
     ap.add_argument(
         "--out-dir",
         default="",
